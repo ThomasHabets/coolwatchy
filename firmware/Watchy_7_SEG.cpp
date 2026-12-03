@@ -319,8 +319,19 @@ void Watchy7SEG::drawBattery()
     }
 }
 
+static void waitForDisplayWhileBluetoothActive(const void* argument)
+{
+    // The stock OTA menu renders status while the BLE connection is active.
+    if (btStarted()) {
+        delay(1);
+    } else {
+        WatchyDisplay::busyCallback(argument);
+    }
+}
+
 void Watchy7SEG::handleButtonPress()
 {
+    display.epd2.setBusyCallback(waitForDisplayWhileBluetoothActive);
     if (guiState != WATCHFACE_STATE) {
         Serial.println("Not on watchface, ignoring button");
         Watchy::handleButtonPress();
