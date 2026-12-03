@@ -31,6 +31,10 @@ make -C firmware
 make -C firmware upload PORT=/dev/ttyUSB0
 ```
 
+The Makefile records the Git revision for the boot screen. It uses a tag
+pointing to HEAD when available, otherwise a short commit hash, with
+`dirty` on the next line when the checkout has changes.
+
 The Makefile defaults to Watchy v2.0 with **Minimal SPIFFS** and enables
 link-time optimization so the firmware fits either OTA slot. If the watch
 currently uses Huge App, upload over USB once to install the new partition

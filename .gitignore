@@ -1,4 +1,6 @@
 *~
 /firmware/build/
 *.swp
+/firmware/BuildVersion.generated.h
+TODO
 openweather.local.h

@@ -1,6 +1,13 @@
 #include "Watchy_7_SEG.h"
 #include "Companion.h"
 
+#if __has_include("BuildVersion.generated.h")
+#include "BuildVersion.generated.h"
+#else
+#define WATCHY_BUILD_VERSION "unknown build"
+#define WATCHY_BUILD_DIRTY 0
+#endif
+
 #define DARKMODE false
 
 const uint8_t BATTERY_SEGMENT_WIDTH = 7;
@@ -10,7 +17,8 @@ const uint8_t WEATHER_ICON_WIDTH = 48;
 const uint8_t WEATHER_ICON_HEIGHT = 32;
 constexpr int errmsg_len = 32;
 constexpr long seconds_per_day = 24 * 3600L;
-RTC_DATA_ATTR char errmsg[errmsg_len] = "Booted OK";
+RTC_DATA_ATTR char errmsg[errmsg_len] = "";
+RTC_DATA_ATTR bool showBootVersion = true;
 
 RTC_DATA_ATTR long main_utc_offset = 0;
 constexpr long rio_utc_offset = -3 * 3600L;
@@ -106,6 +114,7 @@ void Watchy7SEG::do_update()
 void Watchy7SEG::set_error(const char* msg)
 {
     Serial.println(String("Face message: ") + msg);
+    showBootVersion = false;
     strlcpy(errmsg, msg, errmsg_len);
     drawWatchFace();
     display.display(true);
@@ -129,7 +138,23 @@ void Watchy7SEG::drawWatchFace(bool refreshWeather)
     drawTime();
     drawDate();
     // drawSteps();
-    if (!*errmsg) {
+    if (showBootVersion) {
+        //display.setFont(nullptr);
+        display.setFont(&Seven_Segment10pt7b);
+        display.setCursor(0, 168);
+        constexpr char version[] = WATCHY_BUILD_VERSION;
+        constexpr size_t maxCharacters = 24; // Keep left of the weather icon.
+        if (sizeof(version) - 1 > maxCharacters) {
+            display.write(reinterpret_cast<const uint8_t*>(version), maxCharacters - 3);
+            display.print("...");
+        } else {
+            display.print(version);
+        }
+        if (WATCHY_BUILD_DIRTY) {
+            display.setCursor(0, 184);
+            display.print("dirty");
+        }
+    } else if (!*errmsg) {
         drawMTV();
     } else {
         drawErrorMessage();
@@ -349,6 +374,7 @@ void Watchy7SEG::handleButtonPress()
         CompanionTime phoneTime;
         CompanionWeather weather;
         const auto result = receiveCompanionMessage(errmsg, phoneTime, weather);
+        showBootVersion = false;
         if (result == CompanionResult::cancelled) {
             strlcpy(errmsg, "<cancelled>", sizeof(errmsg));
         } else if (result == CompanionResult::empty) {
