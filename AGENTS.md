@@ -7,6 +7,7 @@
   adding Back-button cancellation belong in separate commits.
 * Do not add dependencies without getting explicit approval from a human
 * NEVER skip presubmits
+* Do not commit local paths or MAC addresses, including the watchy MAC address
 
 ## Commit message
 
