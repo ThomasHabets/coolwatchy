@@ -1,4 +1,5 @@
 #include "Companion.h"
+#include <config.h>
 #include <Arduino.h>
 #include <BLE2902.h>
 #include <BLEDevice.h>
@@ -87,9 +88,11 @@ class Inbox : public BLECharacteristicCallbacks {
 };
 }
 
-void receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWeather& weather) {
+CompanionResult receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWeather& weather) {
+    pinMode(BACK_BTN_PIN, INPUT);
+    if (digitalRead(BACK_BTN_PIN) == HIGH) return CompanionResult::cancelled;
     events = xQueueCreate(5, sizeof(Event));
-    if (!events) return;
+    if (!events) return CompanionResult::empty;
     static Connection connection;
     static Subscription subscription;
     static Inbox inbox;
@@ -112,11 +115,17 @@ void receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWea
     BLEDevice::getAdvertising()->addServiceUUID(serviceId);
     BLEDevice::startAdvertising();
     bool ready = false, received = false;
+    CompanionResult result = CompanionResult::empty;
     uint32_t start = millis();
     uint32_t clockReceivedAt = start;
     while (millis() - start < 10000) {
         Event event;
-        if (!xQueueReceive(events, &event, pdMS_TO_TICKS(100))) continue;
+        const bool hasEvent = xQueueReceive(events, &event, pdMS_TO_TICKS(25));
+        if (digitalRead(BACK_BTN_PIN) == HIGH) {
+            result = CompanionResult::cancelled;
+            break;
+        }
+        if (!hasEvent) continue;
         if (event.kind == disconnected) break;
         if (event.kind == subscribed && !ready) {
             ready = true;
@@ -133,6 +142,7 @@ void receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWea
                 strlcpy(text, event.text, sizeof(text));
                 memcpy(lastId, event.id, 4);
                 hasLastId = true;
+                result = CompanionResult::message;
             }
             received = true;
             out->setValue(event.id, 4);
@@ -142,4 +152,5 @@ void receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWea
     BLEDevice::deinit(false);
     vQueueDelete(events);
     if (time.utc) time.utc += (millis() - clockReceivedAt) / 1000;
+    return result;
 }

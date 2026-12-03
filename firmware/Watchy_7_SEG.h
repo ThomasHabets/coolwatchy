@@ -18,11 +18,12 @@ public:
     void drawTime();
     void drawDate();
     void drawSteps();
-    void drawWeather();
+    void drawWeather(bool refresh = true);
     void drawBattery();
     void drawMTV();
 
 private:
+    void drawWatchFace(bool refreshWeather);
     void print_time(long offset_seconds);
     void handleButtonPress() override;
 

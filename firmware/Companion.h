@@ -13,4 +13,6 @@ struct CompanionWeather {
     int8_t temperature = 0;
 };
 
-void receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWeather& weather);
+enum class CompanionResult { message, empty, cancelled };
+
+CompanionResult receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWeather& weather);

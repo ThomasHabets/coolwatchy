@@ -16,6 +16,7 @@ RTC_DATA_ATTR long main_utc_offset = 0;
 constexpr long rio_utc_offset = -3 * 3600L;
 RTC_DATA_ATTR long nyc_utc_offset = 0;
 extern RTC_DATA_ATTR long gmtOffset;
+extern RTC_DATA_ATTR weatherData currentWeather;
 RTC_DATA_ATTR CompanionWeather phoneWeather;
 RTC_DATA_ATTR bool phoneClockSet = false;
 
@@ -112,6 +113,11 @@ void Watchy7SEG::set_error(const char* msg)
 
 void Watchy7SEG::drawWatchFace()
 {
+    drawWatchFace(true);
+}
+
+void Watchy7SEG::drawWatchFace(bool refreshWeather)
+{
   gmtOffset = main_utc_offset;
   
     if (!currentTime.Year) {
@@ -129,7 +135,7 @@ void Watchy7SEG::drawWatchFace()
         drawErrorMessage();
     }
 
-    drawWeather();
+    drawWeather(refreshWeather);
     drawBattery();
     const bool connected = WiFi.status() == WL_CONNECTED;
     // WIFI_CONFIGURED ? wifi : wifioff
@@ -331,7 +337,12 @@ void Watchy7SEG::handleButtonPress()
         vibMotor(75, 4);
         CompanionTime phoneTime;
         CompanionWeather weather;
-        receiveCompanionMessage(errmsg, phoneTime, weather);
+        const auto result = receiveCompanionMessage(errmsg, phoneTime, weather);
+        if (result == CompanionResult::cancelled) {
+            strlcpy(errmsg, "<cancelled>", sizeof(errmsg));
+        } else if (result == CompanionResult::empty) {
+            strlcpy(errmsg, "<no messages>", sizeof(errmsg));
+        }
         if (weather.utc) phoneWeather = weather;
         if (phoneTime.utc) {
             breakTime(phoneTime.utc + phoneTime.localOffset, currentTime);
@@ -340,7 +351,7 @@ void Watchy7SEG::handleButtonPress()
             nyc_utc_offset = phoneTime.nycOffset - phoneTime.localOffset;
             phoneClockSet = true;
         }
-        drawWatchFace();
+        drawWatchFace(false);
         display.display(true);
         return;
     }
@@ -351,7 +362,7 @@ void Watchy7SEG::handleButtonPress()
     Serial.println("Other button. Passing along.");
     Watchy::handleButtonPress();
 }
-void Watchy7SEG::drawWeather()
+void Watchy7SEG::drawWeather(bool refresh)
 {
     // TODO: may block for 60s waiting for wifi.
     weatherData currentWeather{};
@@ -365,7 +376,7 @@ void Watchy7SEG::drawWeather()
         currentWeather.weatherConditionCode = phoneWeather.condition;
     } else if (!phoneClockSet) {
         // The library weather fetch can reset the RTC to the weather city time.
-        currentWeather = getWeatherData();
+        currentWeather = refresh ? getWeatherData() : ::currentWeather;
     }
     gmtOffset = main_utc_offset;
     if (!currentWeather.external || !currentWeather.weatherConditionCode) {
