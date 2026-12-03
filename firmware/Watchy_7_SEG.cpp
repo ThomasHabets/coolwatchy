@@ -8,6 +8,7 @@ const uint8_t BATTERY_SEGMENT_SPACING = 9;
 const uint8_t WEATHER_ICON_WIDTH = 48;
 const uint8_t WEATHER_ICON_HEIGHT = 32;
 constexpr int errmsg_len = 32;
+constexpr long seconds_per_day = 24 * 3600L;
 RTC_DATA_ATTR char errmsg[errmsg_len] = "Booted OK";
 
 RTC_DATA_ATTR long main_utc_offset = 0;
@@ -200,15 +201,15 @@ String double_string(int n)
     }
     return String(n);
 }
-void Watchy7SEG::print_time(int hour_ofs)
+void Watchy7SEG::print_time(long offset_seconds)
 {
-    int hour = currentTime.Hour + hour_ofs;
-    if (hour < 0) {
-        hour += 24;
-    }
-    display.print(double_string(hour));
+    const long local_seconds =
+        currentTime.Hour * 3600L + currentTime.Minute * 60L + currentTime.Second;
+    const long shifted_seconds = local_seconds + offset_seconds % seconds_per_day;
+    const long time_of_day = (shifted_seconds + seconds_per_day) % seconds_per_day;
+    display.print(double_string(time_of_day / 3600));
     display.print(":");
-    display.print(double_string(currentTime.Minute));
+    display.print(double_string(time_of_day / 60 % 60));
 }
 void Watchy7SEG::drawErrorMessage()
 {
@@ -224,17 +225,17 @@ void Watchy7SEG::drawMTV()
     display.setCursor(0, 175);
     display.println("SEA");
     display.setCursor(0, 195);
-    print_time(sea_utc_offset / 3600);
+    print_time(sea_utc_offset);
 
     display.setCursor(50, 175);
     display.println("NYC");
     display.setCursor(50, 195);
-    print_time(nyc_utc_offset / 3600);
+    print_time(nyc_utc_offset);
 
     display.setCursor(100, 175);
     display.println("UTC");
     display.setCursor(100, 195);
-    print_time(-main_utc_offset / 3600);
+    print_time(-(main_utc_offset % seconds_per_day));
 }
 void Watchy7SEG::drawSteps()
 {

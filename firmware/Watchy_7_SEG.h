@@ -23,7 +23,7 @@ public:
     void drawMTV();
 
 private:
-    void print_time(int hour_ofs);
+    void print_time(long offset_seconds);
     void handleButtonPress() override;
 
 private:
