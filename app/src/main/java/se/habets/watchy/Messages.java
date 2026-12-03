@@ -69,7 +69,7 @@ public class Messages extends Activity {
         ui.button(controls, "Watch notifications", false).setOnClickListener(v -> notificationSettings());
         ui.button(controls, "View on GitHub", false).setOnClickListener(v -> {
             Intent repo = new Intent(Intent.ACTION_VIEW,
-                android.net.Uri.parse("https://github.com/ThomasHabets/watchy-face"));
+                android.net.Uri.parse("https://github.com/ThomasHabets/coolwatchy"));
             try {
                 startActivity(repo);
             } catch (ActivityNotFoundException e) {

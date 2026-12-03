@@ -2,7 +2,7 @@
 
 Watchy firmware and an Android companion app, based on the Watchy 7SEG example.
 
-<https://github.com/ThomasHabets/watchy-face>
+<https://github.com/ThomasHabets/coolwatchy>
 
 ## Disorganized notes
 
