@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.UUID;
 
 @SuppressLint("MissingPermission") // The companion checks runtime permissions before opening this screen.
@@ -35,10 +36,11 @@ public final class FirmwareUpdate extends Activity {
     private Runnable deadline;
     private AlertDialog confirmation;
     private Button start, cancel;
-    private TextView status;
+    private TextView status, speed;
     private ProgressBar progress;
     private byte[] image;
     private int sent, packetSize;
+    private long transferStarted;
     private boolean acknowledged, writeComplete;
     private boolean active;
     private boolean waitingForRestart;
@@ -61,6 +63,8 @@ public final class FirmwareUpdate extends Activity {
         layout.addView(status);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         layout.addView(progress);
+        speed = new TextView(this);
+        layout.addView(speed);
         start = new Button(this);
         start.setText("Find Watchy");
         start.setOnClickListener(view -> discover());
@@ -116,6 +120,7 @@ public final class FirmwareUpdate extends Activity {
         active = true;
         sent = 0;
         progress.setProgress(0);
+        speed.setText("");
         start.setEnabled(false);
         cancel.setEnabled(true);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -214,6 +219,9 @@ public final class FirmwareUpdate extends Activity {
         if (!writeComplete || !acknowledged || waitingForRestart) return;
         sent += packetSize;
         progress.setProgress(sent);
+        long elapsed = Math.max(1, SystemClock.elapsedRealtime() - transferStarted);
+        double kibPerSecond = sent * 1000.0 / elapsed / 1024;
+        speed.setText(String.format(Locale.getDefault(), "%.1f KiB/s average", kibPerSecond));
         writePacket();
     }
 
@@ -270,8 +278,12 @@ public final class FirmwareUpdate extends Activity {
         @Override public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int code) {
             handler.post(() -> {
                 if (gatt != link || !CCC.equals(descriptor.getUuid())) return;
-                if (code == BluetoothGatt.GATT_SUCCESS) writePacket();
-                else finishAttempt("OTA notification subscription failed (" + code + ")");
+                if (code == BluetoothGatt.GATT_SUCCESS) {
+                    transferStarted = SystemClock.elapsedRealtime();
+                    writePacket();
+                } else {
+                    finishAttempt("OTA notification subscription failed (" + code + ")");
+                }
             });
         }
 
