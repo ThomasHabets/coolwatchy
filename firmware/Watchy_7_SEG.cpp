@@ -12,7 +12,7 @@ constexpr long seconds_per_day = 24 * 3600L;
 RTC_DATA_ATTR char errmsg[errmsg_len] = "Booted OK";
 
 RTC_DATA_ATTR long main_utc_offset = 0;
-RTC_DATA_ATTR long sea_utc_offset = 0;
+constexpr long rio_utc_offset = -3 * 3600L;
 RTC_DATA_ATTR long nyc_utc_offset = 0;
 extern RTC_DATA_ATTR long gmtOffset;
 
@@ -72,7 +72,6 @@ const char* Watchy7SEG::sync_time()
     }
 
     gmtOffset = main_utc_offset = new_main_offset;
-    sea_utc_offset = static_cast<int32_t>(ntohl(offsets[1]));
     nyc_utc_offset = static_cast<int32_t>(ntohl(offsets[2]));
     return nullptr;
 }
@@ -223,9 +222,9 @@ void Watchy7SEG::drawMTV()
     display.setFont(&Seven_Segment10pt7b);
 
     display.setCursor(0, 175);
-    display.println("SEA");
+    display.println("RIO");
     display.setCursor(0, 195);
-    print_time(sea_utc_offset);
+    print_time(rio_utc_offset - main_utc_offset % seconds_per_day);
 
     display.setCursor(50, 175);
     display.println("NYC");
