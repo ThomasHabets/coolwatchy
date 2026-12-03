@@ -37,6 +37,7 @@ public class Messages extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("messages", MODE_PRIVATE);
         adapter = getSystemService(BluetoothManager.class).getAdapter();
+        WatchNotifications.createChannel(this);
         WatchUi ui = new WatchUi(this);
         LinearLayout screen = ui.page();
         ui.header(screen, "Watchy Messages", buildVersion());
@@ -65,6 +66,7 @@ public class Messages extends Activity {
             if (permitted()) startActivity(new Intent(this, FirmwareUpdate.class));
             else requestPermissions(permissions(), 1);
         });
+        ui.button(controls, "Watch notifications", false).setOnClickListener(v -> notificationSettings());
         ui.button(controls, "View on GitHub", false).setOnClickListener(v -> {
             Intent repo = new Intent(Intent.ACTION_VIEW,
                 android.net.Uri.parse("https://github.com/ThomasHabets/watchy-face"));
@@ -86,6 +88,19 @@ public class Messages extends Activity {
         });
         refresh();
     }
+    private void notificationSettings() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            (!prefs.getBoolean("notification_permission_asked", false) ||
+             shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+            prefs.edit().putBoolean("notification_permission_asked", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+        } else {
+            startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
+    }
+
     private String buildVersion() {
         try (BufferedReader version = new BufferedReader(new InputStreamReader(
                 getAssets().open("firmware.version"), StandardCharsets.UTF_8))) {
@@ -172,7 +187,7 @@ public class Messages extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code, names, results);
-        if (visible) scan();
+        if (code == 1 && visible) scan();
     }
     @Override protected void onStart() {
         super.onStart();

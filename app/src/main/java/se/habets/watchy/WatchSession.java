@@ -188,7 +188,9 @@ final class WatchSession {
     }
     private void receive(byte[] data) {
         if (Arrays.equals(data, "hello".getBytes(StandardCharsets.US_ASCII))) {
+            if (hello) return;
             hello = true;
+            WatchNotifications.checkIn(context);
             prefs.edit().putLong("hello", System.currentTimeMillis()).apply();
             status("Received hello"); sendHead();
         } else if (writePending) {

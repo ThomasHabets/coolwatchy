@@ -19,7 +19,8 @@ clock or the New York time zone for NYC, including daylight saving.
 Press **Up** to apply saved offsets. RIO uses its fixed UTC−03:00 offset.
 Each Up press opens a session for at most 10 seconds. Queue messages before
 pressing Up. Once you’ve selected the watch, Android can wake the app from a
-filtered Bluetooth scan even when it’s closed. On Android 10–11, allow
+filtered Bluetooth scan even when it’s closed. Tap **Watch notifications** in the
+app to enable alerts for incoming watch check-ins. On Android 10–11, allow
 location **all the time** in the app’s Android settings for background
 discovery. Reopen the app to resume discovery after a force stop.
 
