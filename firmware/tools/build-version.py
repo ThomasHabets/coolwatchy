@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate the firmware boot label from the checked-out Git revision."""
 
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -16,7 +17,13 @@ def git(*args, check=True):
 
 
 def main(metadata=None):
-    revision = git("describe", "--tags", "--exact-match", "HEAD", check=False)
+    release_tag = os.environ.get("WATCHY_RELEASE_TAG")
+    if release_tag:
+        if git("rev-parse", f"refs/tags/{release_tag}^{{commit}}") != git("rev-parse", "HEAD"):
+            raise SystemExit("Release tag does not point to HEAD")
+        revision = release_tag.encode()
+    else:
+        revision = git("describe", "--tags", "--exact-match", "HEAD", check=False)
     if not revision:
         revision = git("rev-parse", "--short", "HEAD")
     dirty = bool(git("status", "--porcelain", "--untracked-files=normal"))

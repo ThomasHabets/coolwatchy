@@ -1,0 +1,104 @@
+name: Release signed Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Tag the checkout
+        run: |
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          if [[ "$RELEASE_TAG" == -* ]]; then
+            echo "Release tags cannot begin with a hyphen." >&2
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            if [[ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+              echo "The release tag already points to another commit." >&2
+              exit 1
+            fi
+          else
+            git tag "$RELEASE_TAG"
+          fi
+
+      - name: Install Arduino CLI and pySerial
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-serial
+          archive="$RUNNER_TEMP/arduino-cli.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz \
+            --output "$archive"
+          echo "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" arduino-cli
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Install firmware toolchain
+        run: make -C firmware setup
+
+      - name: Build and sign the release APK
+        env:
+          OPENWEATHERMAP_APIKEY: ${{ secrets.OPENWEATHERMAP_APIKEY }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          WATCHY_RELEASE_TAG: ${{ inputs.tag }}
+          WATCHY_RELEASE_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          : "${ANDROID_KEYSTORE_BASE64:?Configure the Android keystore secret}"
+          : "${ANDROID_KEY_PASSWORD:?Configure the Android key password}"
+          : "${ANDROID_STORE_PASSWORD:?Configure the Android store password}"
+          if [[ ! "$OPENWEATHERMAP_APIKEY" =~ ^[A-Za-z0-9]+$ ]]; then
+            echo "Configure a valid OpenWeather API key secret." >&2
+            exit 1
+          fi
+
+          umask 077
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/coolwatchy-release.keystore"
+          trap 'rm -f -- "$ANDROID_KEYSTORE" firmware/openweather.local.h' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE"
+          unset ANDROID_KEYSTORE_BASE64
+          printf '#define OPENWEATHERMAP_APIKEY "%s"\n' "$OPENWEATHERMAP_APIKEY" > firmware/openweather.local.h
+          unset OPENWEATHERMAP_APIKEY
+          aliases=$("$JAVA_HOME/bin/keytool" -J-Duser.language=en -J-Duser.country=US \
+            -list -v -keystore "$ANDROID_KEYSTORE" -storepass:env ANDROID_STORE_PASSWORD |
+            awk '/^Alias name: / { alias = substr($0, 13) }
+                 /^Entry type: PrivateKeyEntry$/ { print alias }')
+          if [[ -z "$aliases" || "$aliases" == *$'\n'* ]]; then
+            echo "The keystore must contain exactly one private key entry." >&2
+            exit 1
+          fi
+          export ANDROID_KEY_ALIAS="$aliases"
+
+          (cd app && ./gradlew --no-daemon assembleRelease)
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify \
+            app/build/outputs/apk/release/coolwatchy-release.apk
+
+      - name: Publish the tag and APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push origin "refs/tags/$RELEASE_TAG"
+          gh release create --verify-tag --generate-notes --title "$RELEASE_TAG" -- \
+            "$RELEASE_TAG" app/build/outputs/apk/release/coolwatchy-release.apk

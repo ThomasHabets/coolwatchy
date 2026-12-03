@@ -16,7 +16,27 @@ if (weatherKeyFile.exists()) {
     weatherKey = match.group(1)
 }
 
+def releaseKeystore = System.getenv('ANDROID_KEYSTORE')
+def releaseVersion = System.getenv('WATCHY_RELEASE_TAG')
+def releaseBuildNumber = System.getenv('WATCHY_RELEASE_BUILD_NUMBER')
+
 android {
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('ANDROID_STORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (releaseKeystore) signingConfig signingConfigs.release
+        }
+    }
+
     buildFeatures { buildConfig true }
     namespace 'se.habets.watchy'
     compileSdk 35
@@ -26,8 +46,8 @@ android {
         targetSdk 35
         buildConfigField 'String', 'WEATHER_CITY', weatherSetting('cityID')
         buildConfigField 'String', 'WEATHER_KEY', weatherKey
-        versionCode 1
-        versionName '1.0'
+        versionCode releaseBuildNumber ? releaseBuildNumber.toInteger() : 1
+        versionName releaseVersion ?: '1.0'
     }
 }
 

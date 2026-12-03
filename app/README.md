@@ -50,6 +50,17 @@ For an application image sized for an existing Minimal SPIFFS OTA slot:
 make -C firmware BUILD_DIR="$PWD/firmware/build/ota"
 ```
 
+## Publish a signed APK
+
+In GitHub Actions, run **Release signed Android APK** and enter a new Git
+tag. The workflow builds from that tag and publishes `coolwatchy-release.apk`.
+
+Configure `OPENWEATHERMAP_APIKEY`, `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_STORE_PASSWORD`, and `ANDROID_KEY_PASSWORD` as repository secrets.
+The keystore must contain one private key entry. Keep using the same signing
+key so Android can install future releases over existing signed installs.
+The APK and its bundled firmware contain the supplied OpenWeather API key.
+
 ## Bluetooth firmware update from the companion app
 
 The APK includes the Watchy v2.0 Minimal SPIFFS image built from this checkout.
