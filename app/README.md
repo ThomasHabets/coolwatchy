@@ -44,13 +44,7 @@ Use the firmware build and USB upload instructions in the repository README.
 For an application image sized for an existing Minimal SPIFFS OTA slot:
 
 ```sh
-"$HOME/opt/arduino-cli" compile \
-  --fqbn esp32:esp32:watchy:Revision=v20,PartitionScheme=min_spiffs \
-  --build-property compiler.c.extra_flags=-flto \
-  --build-property compiler.cpp.extra_flags=-flto \
-  --build-property compiler.c.elf.extra_flags=-flto \
-  --build-property compiler.ar.cmd=xtensa-esp32-elf-gcc-ar \
-  --output-dir firmware/build/ota firmware
+make -C firmware BUILD_DIR="$PWD/firmware/build/ota"
 ```
 
 ## BLE protocol

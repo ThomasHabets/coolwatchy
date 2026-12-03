@@ -16,7 +16,7 @@ Modified version of the example 7SEG.
 1. Open `firmware/firmware.ino`
 1. Select Tools > Board > ESP32 Arduino > Watchy
 1. Select Tools > Board Revision > Watchy v2.0
-1. Select Tools > Partition Scheme > Huge App
+1. Select Tools > Partition Scheme > Huge App for an IDE build. Use the command-line build below for Minimal SPIFFS with link-time optimization.
 1. In the top left, click the arrow pointing right (Upload).
 1. Wait 100 years.
 
@@ -31,7 +31,20 @@ make -C firmware
 make -C firmware upload PORT=/dev/ttyUSB0
 ```
 
-The Makefile defaults to Watchy v2.0 and the Huge App partition scheme.
+The Makefile defaults to Watchy v2.0 with **Minimal SPIFFS** and enables
+link-time optimization so the firmware fits either OTA slot. If the watch
+currently uses Huge App, upload over USB once to install the new partition
+table.
+
+To build or upload with **Huge App**, pass the board override explicitly:
+
+```sh
+make -C firmware BOARD=esp32:esp32:watchy:Revision=v20,PartitionScheme=huge_app
+make -C firmware upload BOARD=esp32:esp32:watchy:Revision=v20,PartitionScheme=huge_app PORT=/dev/ttyUSB0
+```
+
+Huge App gives the firmware one 3 MiB slot. Wireless firmware updates require
+a second application slot.
 
 [ide]: https://www.arduino.cc/en/software
 
