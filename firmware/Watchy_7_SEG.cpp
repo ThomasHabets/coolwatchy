@@ -337,8 +337,11 @@ void Watchy7SEG::drawWeather()
     // TODO: may block for 60s waiting for wifi.
     weatherData currentWeather = getWeatherData();
     gmtOffset = main_utc_offset;
-    if (!currentWeather.weatherConditionCode) {
-      return;
+    if (!currentWeather.external || !currentWeather.weatherConditionCode) {
+        display.setFont(&Seven_Segment10pt7b);
+        display.setCursor(95, 135);
+        display.print("No weather");
+        return;
     }
 
     int8_t temperature = currentWeather.temperature;
