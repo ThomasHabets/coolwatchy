@@ -18,7 +18,8 @@ watchySettings settings{
 
     // TODO: switch API key.
     .weatherAPIKey = OPENWEATHERMAP_APIKEY,
-    .weatherURL = "http://api.openweathermap.org/data/2.5/weather?id=",
+    .weatherURL = "http://api.openweathermap.org/data/2.5/weather?"
+                  "id={cityID}&lang={lang}&units={units}&appid={apiKey}",
     .weatherUnit = "metric",
     .weatherLang = "en",
 
