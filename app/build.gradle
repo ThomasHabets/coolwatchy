@@ -39,11 +39,11 @@ android {
 
     buildFeatures { buildConfig true }
     namespace 'se.habets.watchy'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'se.habets.watchy'
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         buildConfigField 'String', 'WEATHER_CITY', weatherSetting('cityID')
         buildConfigField 'String', 'WEATHER_KEY', weatherKey
         versionCode releaseBuildNumber ? releaseBuildNumber.toInteger() : 1
