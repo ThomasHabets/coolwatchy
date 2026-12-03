@@ -50,6 +50,7 @@ public class Messages extends Activity {
         layout.addView(input);
         button(layout, "Send").setOnClickListener(v -> enqueue());
         count = label(layout);
+        button(layout, "UTC offsets").setOnClickListener(v -> editOffsets());
         connect = button(layout, "Connect");
         connect.setOnClickListener(v -> {
             if (!permitted()) requestPermissions(permissions(), 1);
@@ -63,6 +64,44 @@ public class Messages extends Activity {
         });
         refresh();
     }
+    private void editOffsets() {
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        int padding = Math.round(24 * getResources().getDisplayMetrics().density);
+        fields.setPadding(padding, 0, padding, 0);
+        EditText main = offsetField(fields, "Main clock (automatic uses phone)", UtcOffsets.MAIN);
+        EditText nyc = offsetField(fields, "NYC (automatic uses New York)", UtcOffsets.NYC);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("UTC offsets")
+            .setMessage("Enter ±HH:MM. Leave a field blank for automatic time zones.")
+            .setView(fields).setNegativeButton("Cancel", null).setPositiveButton("Save", null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String mainValue = validatedOffset(main);
+            String nycValue = validatedOffset(nyc);
+            if (mainValue == null || nycValue == null) return;
+            prefs.edit().putString(UtcOffsets.MAIN, mainValue).putString(UtcOffsets.NYC, nycValue).apply();
+            dialog.dismiss();
+        });
+    }
+
+    private EditText offsetField(LinearLayout fields, String title, String key) {
+        label(fields).setText(title);
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setHint("Automatic");
+        field.setText(prefs.getString(key, ""));
+        fields.addView(field);
+        return field;
+    }
+
+    private String validatedOffset(EditText field) {
+        try {
+            return UtcOffsets.normalize(field.getText().toString());
+        } catch (IllegalArgumentException e) {
+            field.setError(e.getMessage());
+            return null;
+        }
+    }
+
     private TextView label(LinearLayout layout) {
         TextView view = new TextView(this);
         layout.addView(view);

@@ -159,8 +159,10 @@ final class WatchSession {
             clockStarted = true;
             Instant now = Instant.now();
             clock.setValue(ByteBuffer.allocate(12).putInt((int)now.getEpochSecond())
-                .putInt(ZoneId.systemDefault().getRules().getOffset(now).getTotalSeconds())
-                .putInt(ZoneId.of("America/New_York").getRules().getOffset(now).getTotalSeconds()).array());
+                .putInt(UtcOffsets.seconds(prefs.getString(UtcOffsets.MAIN, ""),
+                    ZoneId.systemDefault().getRules().getOffset(now)))
+                .putInt(UtcOffsets.seconds(prefs.getString(UtcOffsets.NYC, ""),
+                    ZoneId.of("America/New_York").getRules().getOffset(now))).array());
             if (!link.writeCharacteristic(clock)) finishSession("Clock sync failed");
             return;
         }
