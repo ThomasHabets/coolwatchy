@@ -97,7 +97,13 @@ jobs:
           (cd app && ./gradlew --no-daemon assembleRelease bundleRelease)
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify \
             app/build/outputs/apk/release/coolwatchy-release.apk
-          test -s app/build/outputs/bundle/release/app-release.aab
+          test -s app/build/outputs/bundle/release/app-release.aab || (
+            echo "no aab"
+            find app/build/outputs/
+            echo
+            find app/build
+            false
+          )
 
       - name: Publish the tag and APK
         env:
