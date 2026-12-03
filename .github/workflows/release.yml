@@ -94,9 +94,10 @@ jobs:
           fi
           export ANDROID_KEY_ALIAS="$aliases"
 
-          (cd app && ./gradlew --no-daemon assembleRelease)
+          (cd app && ./gradlew --no-daemon assembleRelease bundleRelease)
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify \
             app/build/outputs/apk/release/coolwatchy-release.apk
+          test -s app/build/outputs/bundle/release/app-release.aab
 
       - name: Publish the tag and APK
         env:
@@ -104,4 +105,6 @@ jobs:
         run: |
           git push origin "refs/tags/$RELEASE_TAG"
           gh release create --verify-tag --generate-notes --title "$RELEASE_TAG" -- \
-            "$RELEASE_TAG" app/build/outputs/apk/release/coolwatchy-release.apk
+            "$RELEASE_TAG" \
+            app/build/outputs/apk/release/coolwatchy-release.apk \
+            app/build/outputs/bundle/release/app-release.aab
