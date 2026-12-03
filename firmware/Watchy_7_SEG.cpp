@@ -1,4 +1,5 @@
 #include "Watchy_7_SEG.h"
+#include "Companion.h"
 
 #define DARKMODE false
 
@@ -213,6 +214,10 @@ void Watchy7SEG::print_time(long offset_seconds)
 void Watchy7SEG::drawErrorMessage()
 {
     display.setFont(&Seven_Segment10pt7b);
+    int16_t x, y;
+    uint16_t width, height;
+    display.getTextBounds(errmsg, 0, 0, &x, &y, &width, &height);
+    if (width > 148) display.setFont(nullptr);
     display.setCursor(0, 175);
     display.println(errmsg);
 }
@@ -321,7 +326,9 @@ void Watchy7SEG::handleButtonPress()
     if (wakeupBit & UP_BTN_MASK) {
         Serial.println("Button: Up");
         vibMotor(75, 4);
-        set_error("Button up test");
+        receiveCompanionMessage(errmsg);
+        drawWatchFace();
+        display.display(true);
         return;
     }
     if (wakeupBit & DOWN_BTN_MASK) {

@@ -1,0 +1,55 @@
+# Watchy Messages
+
+Install the companion firmware on a Watchy v2.0 and the debug APK on an
+Android 8 or newer phone. In the app, tap **Connect** and allow Bluetooth
+discovery. Android 8–11 also requires location permission and location
+services for scanning.
+
+Type up to 16 printable ASCII characters and tap **Send**. The app saves
+the message on the phone. With the app open, press **Up** on the watch face.
+Select your watch when prompted on the first connection. The app shows the
+time it received the watch's hello packet. The oldest queued message appears
+on the watch. Press Up again for the next message, or Back to clear the text.
+Each Up press opens a session for at most 10 seconds. With an empty queue
+you can still send a message during that session.
+
+## Build
+
+With JDK 17 and the Android SDK installed, run from the repository root:
+
+```sh
+export JAVA_HOME="$HOME/opt/watchy-android/jdk"
+export ANDROID_HOME="$HOME/Android/Sdk"
+(cd app && ./gradlew assembleDebug lintDebug)
+```
+
+The APK is in `app/build/outputs/apk/debug/`. To install on a phone with USB
+debugging enabled, run:
+
+```sh
+"$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/debug/WatchyMessages-debug.apk
+```
+
+Use the firmware build and USB upload instructions in the repository README.
+For an application image sized for an existing Minimal SPIFFS OTA slot:
+
+```sh
+"$HOME/opt/arduino-cli" compile \
+  --fqbn esp32:esp32:watchy:Revision=v20,PartitionScheme=min_spiffs \
+  --build-property compiler.c.extra_flags=-flto \
+  --build-property compiler.cpp.extra_flags=-flto \
+  --build-property compiler.c.elf.extra_flags=-flto \
+  --build-property compiler.ar.cmd=xtensa-esp32-elf-gcc-ar \
+  --output-dir firmware/build/ota firmware
+```
+
+## BLE protocol
+
+The watch advertises service `878c3100-6217-42cb-a03e-e1c491080020`.
+After subscribing to notifications on the characteristic beginning with
+`878c3101` (same UUID suffix), the phone receives ASCII `hello`.
+The phone writes a four-byte big-endian ID followed by the message to
+`878c3102` using a write with response. The watch confirms storage with
+a four-byte notification containing the same ID. The app then removes
+the queue head and disconnects. On a lost acknowledgment it retries the
+same ID on the next Up press.

@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'se.habets.watchy'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'se.habets.watchy'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
