@@ -6,15 +6,18 @@ discovery. Android 8–11 also requires location permission and location
 services for scanning.
 
 Type up to 16 printable ASCII characters and tap **Send**. The app saves
-the message on the phone. With the app open, press **Up** on the watch face.
+the message on the phone. Press **Up** on the watch face.
 Select your watch when prompted on the first connection. The app shows the
 time it received the watch's hello packet. The oldest queued message appears
 on the watch. Press Up again for the next message, or Back to clear the text.
 The app sets the watch clock using the phone’s time and time zone and
 fetches current weather for the OpenWeather city in the firmware settings.
 The watch keeps the last reading for up to two hours.
-Each Up press opens a session for at most 10 seconds. With an empty queue
-you can still send a message during that session.
+Each Up press opens a session for at most 10 seconds. Queue messages before
+pressing Up. Once you’ve selected the watch, Android can wake the app from a
+filtered Bluetooth scan even when it’s closed. On Android 10–11, allow
+location **all the time** in the app’s Android settings for background
+discovery. Reopen the app to resume discovery after a force stop.
 
 ## Build
 

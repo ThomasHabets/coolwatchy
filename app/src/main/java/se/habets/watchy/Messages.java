@@ -10,36 +10,24 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
-import java.nio.ByteBuffer;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.text.DateFormat;
 
 @SuppressLint("MissingPermission") // Scan and connection start only after the runtime grant.
 public class Messages extends Activity {
-    private static final UUID SERVICE = uuid("3100"), EVENTS = uuid("3101"), INBOX = uuid("3102");
-    private static final UUID CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
-    private static UUID uuid(String part) {
-        return UUID.fromString("878c" + part + "-6217-42cb-a03e-e1c491080020");
-    }
-    private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private BluetoothAdapter adapter;
     private BluetoothLeScanner scanner;
     private ScanCallback scan;
-    private BluetoothGatt link;
-    private BluetoothGattCharacteristic inbox, clock, weather;
-    private boolean weatherReady, weatherStarted, weatherSent;
-    private byte[] weatherPacket;
-    private boolean clockStarted, clockSent;
-    private boolean visible, hello;
-    private boolean writePending;
+    private boolean visible;
     private TextView status, count, last;
     private EditText input;
     private Button connect;
     private AlertDialog picker;
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (prefs, key) -> {
+        refresh();
+        if ("status".equals(key)) status.setText(prefs.getString(key, ""));
+    };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -67,6 +55,10 @@ public class Messages extends Activity {
             if (!permitted()) requestPermissions(permissions(), 1);
             else if (adapter != null && !adapter.isEnabled())
                 startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));
+            else if (!prefs.getString("watch", "").isEmpty() &&
+                     !WatchDiscovery.backgroundPermitted(this))
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", getPackageName(), null)));
             else scan();
         });
         refresh();
@@ -99,12 +91,12 @@ public class Messages extends Activity {
         }
         input.setText("");
         refresh();
-        if (hello) sendHead();
+        WatchSession.get(this).messageQueued();
     }
     private String[] permissions() {
         return Build.VERSION.SDK_INT >= 31 ?
             new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT} :
-            new String[]{Manifest.permission.ACCESS_FINE_LOCATION};
+            new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
     }
     private boolean permitted() {
         for (String p : permissions()) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
@@ -114,12 +106,20 @@ public class Messages extends Activity {
         super.onRequestPermissionsResult(code, names, results);
         if (visible) scan();
     }
-    @Override protected void onStart() { super.onStart(); visible = true; scan(); }
+    @Override protected void onStart() {
+        super.onStart();
+        visible = true;
+        WatchSession.get(this).setForeground(true);
+        prefs.registerOnSharedPreferenceChangeListener(changes);
+        refresh();
+        scan();
+    }
     @Override protected void onStop() {
         visible = false;
+        WatchSession.get(this).setForeground(false);
         if (picker != null) picker.dismiss();
         stopScan();
-        close();
+        prefs.unregisterOnSharedPreferenceChangeListener(changes);
         super.onStop();
     }
     private void stopScan() {
@@ -127,13 +127,22 @@ public class Messages extends Activity {
         scan = null; scanner = null;
     }
     private void scan() {
-        if (!visible || scan != null || link != null) return;
+        if (!visible || scan != null) return;
         connect.setEnabled(true);
         if (!permitted()) { status.setText("Tap Connect to allow Bluetooth discovery"); return; }
         if (adapter == null || !adapter.isEnabled()) { status.setText("Bluetooth is off"); return; }
+        String selected = prefs.getString("watch", "");
+        if (!selected.isEmpty() && WatchDiscovery.backgroundPermitted(this)) {
+            int result = WatchDiscovery.register(this);
+            status.setText(result == 0 || result == ScanCallback.SCAN_FAILED_ALREADY_STARTED
+                ? "Press Up on the watch face, even with the app closed"
+                : "Background scan failed (" + result + "). Tap Connect to retry.");
+            return;
+        }
         scanner = adapter.getBluetoothLeScanner();
         if (scanner == null) { status.setText("Bluetooth scanner unavailable"); return; }
-        status.setText("Press Up on the watch face");
+        status.setText(selected.isEmpty() ? "Press Up on the watch face" :
+            "Foreground scan. For background discovery, allow location all the time in Settings.");
         scan = new ScanCallback() {
             @Override public void onScanFailed(int error) {
                 if (scan != this) return;
@@ -145,142 +154,21 @@ public class Messages extends Activity {
                 String address = prefs.getString("watch", "");
                 if (!address.isEmpty() && !watch.getAddress().equals(address)) return;
                 stopScan();
-                if (!address.isEmpty()) { open(watch); return; }
+                if (!address.isEmpty()) {
+                    WatchSession.get(Messages.this).open(watch, () -> scan());
+                    return;
+                }
                 picker = new AlertDialog.Builder(Messages.this).setTitle("Connect to Watchy?")
                     .setMessage(watch.getAddress()).setNegativeButton("Cancel", null)
                     .setPositiveButton("Connect", (d,w) -> {
                         prefs.edit().putString("watch", watch.getAddress()).apply();
-                        open(watch);
+                        WatchDiscovery.register(Messages.this);
+                        WatchSession.get(Messages.this).open(watch, () -> scan());
                     }).show();
             }
         };
         scanner.startScan(Collections.singletonList(new ScanFilter.Builder()
-            .setServiceUuid(new ParcelUuid(SERVICE)).build()), new ScanSettings.Builder()
+            .setServiceUuid(new ParcelUuid(WatchSession.SERVICE)).build()), new ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan);
-    }
-    private void open(BluetoothDevice watch) {
-        status.setText("Connecting"); connect.setEnabled(false);
-        link = watch.connectGatt(this, false, callbacks, BluetoothDevice.TRANSPORT_LE);
-        if (link == null) { finishSession("Could not connect"); return; }
-        BluetoothGatt session = link;
-        new Thread(() -> {
-            byte[] packet = Weather.fetch();
-            handler.post(() -> {
-                if (link != session || weatherReady) return;
-                weatherReady = true;
-                weatherPacket = packet;
-                sendHead();
-            });
-        }, "Watchy weather").start();
-        handler.postDelayed(() -> {
-            if (link != session || weatherReady) return;
-            weatherReady = true;
-            sendHead();
-        }, 3500);
-        handler.postDelayed(() -> { if (link == session && visible) finishSession("Session ended"); }, 10000);
-    }
-    private void close() {
-        BluetoothGatt old = link;
-        link = null; subscribed = false; inbox = null; clock = null; clockStarted = false; clockSent = false; hello = false; writePending = false;
-        weather = null; weatherPacket = null;
-        weatherReady = false; weatherStarted = false; weatherSent = false;
-        if (old != null) { old.disconnect(); old.close(); }
-    }
-    private void finishSession(String reason) {
-        close();
-        if (visible) { scan(); status.setText(reason + " · Press Up to reconnect"); }
-    }
-    private final BluetoothGattCallback callbacks = new BluetoothGattCallback() {
-        @Override public void onConnectionStateChange(BluetoothGatt g, int code, int state) {
-            handler.post(() -> {
-                if (g != link) return;
-                if (code != 0 || state == BluetoothProfile.STATE_DISCONNECTED) finishSession("Disconnected");
-                else if (state == BluetoothProfile.STATE_CONNECTED && !g.discoverServices())
-                    finishSession("Discovery failed");
-            });
-        }
-        @Override public void onServicesDiscovered(BluetoothGatt g, int code) {
-            handler.post(() -> {
-                if (g != link) return;
-                BluetoothGattService service = g.getService(SERVICE);
-                if (code != 0 || service == null) { finishSession("Service unavailable"); return; }
-                BluetoothGattCharacteristic events = service.getCharacteristic(EVENTS);
-                inbox = service.getCharacteristic(INBOX);
-                clock = service.getCharacteristic(uuid("3103"));
-                weather = service.getCharacteristic(uuid("3104"));
-                BluetoothGattDescriptor ccc = events == null ? null : events.getDescriptor(CCC);
-                if (inbox == null || ccc == null || !g.setCharacteristicNotification(events,true)) {
-                    finishSession("Subscription unavailable"); return;
-                }
-                ccc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                if (!g.writeDescriptor(ccc)) finishSession("Subscription failed");
-            });
-        }
-        @Override public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int code) {
-            handler.post(() -> {
-                if (g != link) return;
-                if (code != 0) { finishSession("Subscription failed"); return; }
-                subscribed = true;
-                sendHead();
-            });
-        }
-        @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int code) {
-            handler.post(() -> { if (g != link) return;
-                if (code != 0) finishSession("Write failed");
-                else if (c == weather) {
-                    weatherSent = true;
-                    sendHead();
-                } else if (c == clock) {
-                    clockSent = true;
-                    sendHead();
-                } });
-        }
-        @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c) {
-            final byte[] data = c.getValue().clone();
-            handler.post(() -> { if (g == link) receive(data); });
-        }
-    };
-    private boolean subscribed;
-    private void sendHead() {
-        if (!subscribed || !hello || writePending) return;
-        if (clock != null && !clockSent) {
-            if (clockStarted) return;
-            clockStarted = true;
-            Instant now = Instant.now();
-            clock.setValue(ByteBuffer.allocate(12).putInt((int)now.getEpochSecond())
-                .putInt(ZoneId.systemDefault().getRules().getOffset(now).getTotalSeconds())
-                .putInt(ZoneId.of("America/New_York").getRules().getOffset(now).getTotalSeconds()).array());
-            if (!link.writeCharacteristic(clock)) finishSession("Clock sync failed");
-            return;
-        }
-        if (weather != null && !weatherSent) {
-            if (!weatherReady || weatherStarted) return;
-            if (weatherPacket != null) {
-                weatherStarted = true;
-                weather.setValue(weatherPacket);
-                if (!link.writeCharacteristic(weather)) finishSession("Weather write failed");
-                return;
-            }
-            weatherSent = true;
-        }
-        byte[] packet = queue().firstPacket();
-        if (packet == null) return;
-        writePending = true;
-        inbox.setValue(packet);
-        inbox.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-        if (!link.writeCharacteristic(inbox)) finishSession("Write failed");
-    }
-    private void receive(byte[] data) {
-        if (Arrays.equals(data, "hello".getBytes(StandardCharsets.US_ASCII))) {
-            hello = true;
-            prefs.edit().putLong("hello", System.currentTimeMillis()).apply();
-            refresh(); status.setText("Received hello"); sendHead();
-        } else if (writePending) {
-            Outbox before = queue();
-            Outbox after = before.acknowledge(data);
-            if (after == before) return;
-            prefs.edit().putString("queue", after.entries).apply();
-            refresh(); finishSession("Delivered");
-        }
     }
 }
