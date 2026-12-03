@@ -12,6 +12,10 @@ import android.view.*;
 import android.widget.*;
 import java.util.*;
 import java.text.DateFormat;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 
 @SuppressLint("MissingPermission") // Scan and connection start only after the runtime grant.
 public class Messages extends Activity {
@@ -42,6 +46,7 @@ public class Messages extends Activity {
             return insets;
         });
         setContentView(layout);
+        label(layout).setText(buildVersion());
         status = label(layout);
         last = label(layout);
         input = new EditText(this);
@@ -68,6 +73,19 @@ public class Messages extends Activity {
         });
         refresh();
     }
+    private String buildVersion() {
+        try (BufferedReader version = new BufferedReader(new InputStreamReader(
+                getAssets().open("firmware.version"), StandardCharsets.UTF_8))) {
+            String revision = version.readLine();
+            if (revision != null && !revision.isEmpty()) {
+                return "Version " + revision + ("dirty".equals(version.readLine()) ? "\ndirty" : "");
+            }
+        } catch (IOException error) {
+            android.util.Log.w("WatchyMessages", "Could not read bundled build version", error);
+        }
+        return "Version unavailable";
+    }
+
     private void editOffsets() {
         LinearLayout fields = new LinearLayout(this);
         fields.setOrientation(LinearLayout.VERTICAL);

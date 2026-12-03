@@ -44,7 +44,9 @@ def buildWatchyFirmware = tasks.register('buildWatchyFirmware', Exec) {
 
 def bundleWatchyFirmware = tasks.register('bundleWatchyFirmware', Sync) {
     dependsOn buildWatchyFirmware
-    from firmwareBuild.map { it.file('firmware.ino.bin') }
+    from(firmwareBuild) {
+        include 'firmware.ino.bin', 'firmware.version'
+    }
     into firmwareAssets
 }
 

@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import subprocess
+import sys
 
 FIRMWARE = Path(__file__).resolve().parents[1]
 
@@ -14,7 +15,7 @@ def git(*args, check=True):
     ).stdout.rstrip(b"\n")
 
 
-def main():
+def main(metadata=None):
     revision = git("describe", "--tags", "--exact-match", "HEAD", check=False)
     if not revision:
         revision = git("rev-parse", "--short", "HEAD")
@@ -26,7 +27,10 @@ def main():
               f'#define WATCHY_BUILD_DIRTY {int(dirty)}\n')
     if not header.exists() or header.read_text() != source:
         header.write_text(source)
+    if metadata is not None:
+        metadata.parent.mkdir(parents=True, exist_ok=True)
+        metadata.write_bytes(revision + (b"\ndirty\n" if dirty else b"\n"))
 
 
 if __name__ == "__main__":
-    main()
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else None)
