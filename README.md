@@ -2,6 +2,8 @@
 
 Modified version of the example 7SEG.
 
+<https://github.com/ThomasHabets/watchy-face>
+
 ## Disorganized notes
 
 ### Build using IDE
