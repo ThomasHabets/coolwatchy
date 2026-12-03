@@ -40,7 +40,7 @@ public class Messages extends Activity {
         WatchNotifications.createChannel(this);
         WatchUi ui = new WatchUi(this);
         LinearLayout screen = ui.page();
-        ui.header(screen, "Watchy Messages", buildVersion());
+        ui.header(screen, getString(R.string.app_name), buildVersion());
 
         LinearLayout connection = ui.card(screen);
         connection.addView(ui.heading("Watch connection", 17, WatchUi.INK));
@@ -109,7 +109,7 @@ public class Messages extends Activity {
                 return "Version " + revision + ("dirty".equals(version.readLine()) ? "\ndirty" : "");
             }
         } catch (IOException error) {
-            android.util.Log.w("WatchyMessages", "Could not read bundled build version", error);
+            android.util.Log.w("coolwatchy", "Could not read bundled build version", error);
         }
         return "Version unavailable";
     }

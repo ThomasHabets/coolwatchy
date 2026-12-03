@@ -1,4 +1,4 @@
-# Watchy Messages
+# coolwatchy Android app
 
 Install the companion firmware on a Watchy v2.0 and the debug APK on an
 Android 8 or newer phone. In the app, tap **Connect** and allow Bluetooth
@@ -40,7 +40,7 @@ The APK is in `app/build/outputs/apk/debug/`. To install on a phone with USB
 debugging enabled, run:
 
 ```sh
-"$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/debug/WatchyMessages-debug.apk
+"$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/debug/coolwatchy-debug.apk
 ```
 
 Use the firmware build and USB upload instructions in the repository README.

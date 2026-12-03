@@ -98,7 +98,7 @@ CompanionResult receiveCompanionMessage(char (&text)[32], CompanionTime& time, C
     static Inbox inbox;
     static Clock clock;
     static Weather weatherCallback;
-    BLEDevice::init("Watchy Messages");
+    BLEDevice::init("coolwatchy");
     auto server = BLEDevice::createServer();
     server->setCallbacks(&connection);
     auto service = server->createService(serviceId);
