@@ -13,6 +13,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 final class Weather {
     static byte[] fetch() {
+        if (BuildConfig.WEATHER_KEY.isEmpty()) return null;
         HttpsURLConnection connection = null;
         try {
             String url = "https://api.openweathermap.org/data/2.5/weather?units=metric&id="

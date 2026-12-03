@@ -428,7 +428,7 @@ void Watchy7SEG::drawWeather(bool refresh)
         currentWeather.isMetric = true;
         currentWeather.temperature = phoneWeather.temperature;
         currentWeather.weatherConditionCode = phoneWeather.condition;
-    } else if (!phoneClockSet) {
+    } else if (!phoneClockSet && settings.weatherAPIKey.length()) {
         // The library weather fetch can reset the RTC to the weather city time.
         currentWeather = refresh ? getWeatherData() : ::currentWeather;
     }
