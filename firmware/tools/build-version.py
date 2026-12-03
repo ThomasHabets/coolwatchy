@@ -3,6 +3,7 @@
 
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -19,6 +20,8 @@ def git(*args, check=True):
 def main(metadata=None):
     release_tag = os.environ.get("WATCHY_RELEASE_TAG")
     if release_tag:
+        if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", release_tag):
+            raise SystemExit("Release tag must use vX.Y.Z (for example v1.2.3)")
         if git("rev-parse", f"refs/tags/{release_tag}^{{commit}}") != git("rev-parse", "HEAD"):
             raise SystemExit("Release tag does not point to HEAD")
         revision = release_tag.encode()
