@@ -37,30 +37,43 @@ public class Messages extends Activity {
         super.onCreate(state);
         prefs = getSharedPreferences("messages", MODE_PRIVATE);
         adapter = getSystemService(BluetoothManager.class).getAdapter();
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-        layout.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(pad, pad + insets.getSystemWindowInsetTop(), pad,
-                         pad + insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-        setContentView(layout);
-        label(layout).setText(buildVersion());
-        status = label(layout);
-        last = label(layout);
+        WatchUi ui = new WatchUi(this);
+        LinearLayout screen = ui.page();
+        ui.header(screen, "Watchy Messages", buildVersion());
+
+        LinearLayout connection = ui.card(screen);
+        connection.addView(ui.heading("Watch connection", 17, WatchUi.INK));
+        status = ui.text("", 15, WatchUi.INK);
+        ui.add(connection, status, 6);
+        last = ui.text("", 14, WatchUi.MUTED);
+        ui.add(connection, last, 4);
+        connect = ui.button(connection, "Connect", false);
+
+        LinearLayout messages = ui.card(screen);
+        messages.addView(ui.heading("Message queue", 17, WatchUi.INK));
         input = new EditText(this);
         input.setSingleLine(true);
         input.setHint("Message (up to 16 characters)");
-        layout.addView(input);
-        button(layout, "Send").setOnClickListener(v -> enqueue());
-        count = label(layout);
-        button(layout, "UTC offsets").setOnClickListener(v -> editOffsets());
-        button(layout, "Firmware update").setOnClickListener(v -> {
+        ui.add(messages, input, 4);
+        ui.button(messages, "Queue message", true).setOnClickListener(v -> enqueue());
+        count = ui.text("", 14, WatchUi.MUTED);
+        ui.add(messages, count, 8);
+
+        LinearLayout controls = ui.card(screen);
+        ui.button(controls, "UTC offsets", false).setOnClickListener(v -> editOffsets());
+        ui.button(controls, "Firmware update", false).setOnClickListener(v -> {
             if (permitted()) startActivity(new Intent(this, FirmwareUpdate.class));
             else requestPermissions(permissions(), 1);
         });
-        connect = button(layout, "Connect");
+        ui.button(controls, "View on GitHub", false).setOnClickListener(v -> {
+            Intent repo = new Intent(Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://github.com/ThomasHabets/watchy-face"));
+            try {
+                startActivity(repo);
+            } catch (ActivityNotFoundException e) {
+                status.setText("A browser is required to open GitHub");
+            }
+        });
         connect.setOnClickListener(v -> {
             if (!permitted()) requestPermissions(permissions(), 1);
             else if (adapter != null && !adapter.isEnabled())
@@ -126,12 +139,6 @@ public class Messages extends Activity {
 
     private TextView label(LinearLayout layout) {
         TextView view = new TextView(this);
-        layout.addView(view);
-        return view;
-    }
-    private Button button(LinearLayout layout, String title) {
-        Button view = new Button(this);
-        view.setText(title);
         layout.addView(view);
         return view;
     }

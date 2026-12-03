@@ -47,33 +47,24 @@ public final class FirmwareUpdate extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
-        layout.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(pad, pad + insets.getSystemWindowInsetTop(), pad,
-                            pad + insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-        setContentView(layout);
-        TextView instructions = new TextView(this);
-        instructions.setText("Requires Watchy v2.0 with Minimal SPIFFS. On the watch, select Update Firmware and press Menu again.");
+        WatchUi ui = new WatchUi(this);
+        LinearLayout screen = ui.page();
+        ui.header(screen, "Firmware update", "Watchy v2.0");
+        LinearLayout layout = ui.card(screen);
+        TextView instructions = ui.text("Requires Minimal SPIFFS. On the watch, select Update Firmware and press Menu again.",
+            15, WatchUi.MUTED);
         layout.addView(instructions);
-        status = new TextView(this);
-        layout.addView(status);
+        status = ui.heading("", 16, WatchUi.INK);
+        ui.add(layout, status, 14);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        layout.addView(progress);
-        speed = new TextView(this);
-        layout.addView(speed);
-        start = new Button(this);
-        start.setText("Find Watchy");
+        ui.add(layout, progress, 10);
+        speed = ui.text("", 14, WatchUi.MUTED);
+        ui.add(layout, speed, 4);
+        start = ui.button(layout, "Find Watchy", true);
         start.setOnClickListener(view -> discover());
-        layout.addView(start);
-        cancel = new Button(this);
-        cancel.setText("Cancel update");
+        cancel = ui.button(layout, "Cancel update", false);
         cancel.setEnabled(false);
         cancel.setOnClickListener(view -> finishAttempt("Update cancelled"));
-        layout.addView(cancel);
         try (InputStream input = getAssets().open("firmware.ino.bin");
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
