@@ -16,7 +16,7 @@ RTC_DATA_ATTR long main_utc_offset = 0;
 constexpr long rio_utc_offset = -3 * 3600L;
 RTC_DATA_ATTR long nyc_utc_offset = 0;
 extern RTC_DATA_ATTR long gmtOffset;
-extern RTC_DATA_ATTR weatherData currentWeather;
+RTC_DATA_ATTR CompanionWeather phoneWeather;
 RTC_DATA_ATTR bool phoneClockSet = false;
 
 // Watchy connectWiFi() doesn't support timeouts.
@@ -330,7 +330,9 @@ void Watchy7SEG::handleButtonPress()
         Serial.println("Button: Up");
         vibMotor(75, 4);
         CompanionTime phoneTime;
-        receiveCompanionMessage(errmsg, phoneTime);
+        CompanionWeather weather;
+        receiveCompanionMessage(errmsg, phoneTime, weather);
+        if (weather.utc) phoneWeather = weather;
         if (phoneTime.utc) {
             breakTime(phoneTime.utc + phoneTime.localOffset, currentTime);
             RTC.set(currentTime);
@@ -352,8 +354,19 @@ void Watchy7SEG::handleButtonPress()
 void Watchy7SEG::drawWeather()
 {
     // TODO: may block for 60s waiting for wifi.
-    // The library weather fetch can reset the RTC to the weather city time.
-    weatherData currentWeather = phoneClockSet ? ::currentWeather : getWeatherData();
+    weatherData currentWeather{};
+    tmElements_t local = currentTime;
+    const int64_t utc = static_cast<int64_t>(makeTime(local)) - main_utc_offset;
+    if (phoneWeather.utc && utc >= phoneWeather.utc - 300 &&
+        utc < static_cast<int64_t>(phoneWeather.utc) + 7200) {
+        currentWeather.external = true;
+        currentWeather.isMetric = true;
+        currentWeather.temperature = phoneWeather.temperature;
+        currentWeather.weatherConditionCode = phoneWeather.condition;
+    } else if (!phoneClockSet) {
+        // The library weather fetch can reset the RTC to the weather city time.
+        currentWeather = getWeatherData();
+    }
     gmtOffset = main_utc_offset;
     if (!currentWeather.external || !currentWeather.weatherConditionCode) {
         display.setFont(&Seven_Segment10pt7b);

@@ -10,7 +10,9 @@ the message on the phone. With the app open, press **Up** on the watch face.
 Select your watch when prompted on the first connection. The app shows the
 time it received the watch's hello packet. The oldest queued message appears
 on the watch. Press Up again for the next message, or Back to clear the text.
-The app also sets the watch clock using the phone’s time and time zone.
+The app sets the watch clock using the phone’s time and time zone and
+fetches current weather for the OpenWeather city in the firmware settings.
+The watch keeps the last reading for up to two hours.
 Each Up press opens a session for at most 10 seconds. With an empty queue
 you can still send a message during that session.
 
@@ -58,3 +60,7 @@ same ID on the next Up press.
 The clock characteristic `878c3103` accepts three big-endian 32-bit values
 in seconds: UTC Unix time, the phone’s signed UTC offset, and New York’s
 signed UTC offset.
+
+The weather characteristic `878c3104` accepts the observation’s UTC Unix
+time (32-bit big-endian), OpenWeather condition ID (16-bit big-endian), and
+temperature in whole degrees Celsius (signed byte).

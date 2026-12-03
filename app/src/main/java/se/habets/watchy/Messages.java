@@ -30,7 +30,9 @@ public class Messages extends Activity {
     private BluetoothLeScanner scanner;
     private ScanCallback scan;
     private BluetoothGatt link;
-    private BluetoothGattCharacteristic inbox, clock;
+    private BluetoothGattCharacteristic inbox, clock, weather;
+    private boolean weatherReady, weatherStarted, weatherSent;
+    private byte[] weatherPacket;
     private boolean clockStarted, clockSent;
     private boolean visible, hello;
     private boolean writePending;
@@ -161,11 +163,27 @@ public class Messages extends Activity {
         link = watch.connectGatt(this, false, callbacks, BluetoothDevice.TRANSPORT_LE);
         if (link == null) { finishSession("Could not connect"); return; }
         BluetoothGatt session = link;
+        new Thread(() -> {
+            byte[] packet = Weather.fetch();
+            handler.post(() -> {
+                if (link != session || weatherReady) return;
+                weatherReady = true;
+                weatherPacket = packet;
+                sendHead();
+            });
+        }, "Watchy weather").start();
+        handler.postDelayed(() -> {
+            if (link != session || weatherReady) return;
+            weatherReady = true;
+            sendHead();
+        }, 3500);
         handler.postDelayed(() -> { if (link == session && visible) finishSession("Session ended"); }, 10000);
     }
     private void close() {
         BluetoothGatt old = link;
         link = null; subscribed = false; inbox = null; clock = null; clockStarted = false; clockSent = false; hello = false; writePending = false;
+        weather = null; weatherPacket = null;
+        weatherReady = false; weatherStarted = false; weatherSent = false;
         if (old != null) { old.disconnect(); old.close(); }
     }
     private void finishSession(String reason) {
@@ -189,6 +207,7 @@ public class Messages extends Activity {
                 BluetoothGattCharacteristic events = service.getCharacteristic(EVENTS);
                 inbox = service.getCharacteristic(INBOX);
                 clock = service.getCharacteristic(uuid("3103"));
+                weather = service.getCharacteristic(uuid("3104"));
                 BluetoothGattDescriptor ccc = events == null ? null : events.getDescriptor(CCC);
                 if (inbox == null || ccc == null || !g.setCharacteristicNotification(events,true)) {
                     finishSession("Subscription unavailable"); return;
@@ -208,7 +227,10 @@ public class Messages extends Activity {
         @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int code) {
             handler.post(() -> { if (g != link) return;
                 if (code != 0) finishSession("Write failed");
-                else if (c == clock) {
+                else if (c == weather) {
+                    weatherSent = true;
+                    sendHead();
+                } else if (c == clock) {
                     clockSent = true;
                     sendHead();
                 } });
@@ -230,6 +252,16 @@ public class Messages extends Activity {
                 .putInt(ZoneId.of("America/New_York").getRules().getOffset(now).getTotalSeconds()).array());
             if (!link.writeCharacteristic(clock)) finishSession("Clock sync failed");
             return;
+        }
+        if (weather != null && !weatherSent) {
+            if (!weatherReady || weatherStarted) return;
+            if (weatherPacket != null) {
+                weatherStarted = true;
+                weather.setValue(weatherPacket);
+                if (!link.writeCharacteristic(weather)) finishSession("Weather write failed");
+                return;
+            }
+            weatherSent = true;
         }
         byte[] packet = queue().firstPacket();
         if (packet == null) return;

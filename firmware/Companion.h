@@ -7,4 +7,10 @@ struct CompanionTime {
     int32_t nycOffset = 0;
 };
 
-void receiveCompanionMessage(char (&text)[32], CompanionTime& time);
+struct CompanionWeather {
+    uint32_t utc = 0;
+    int16_t condition = 0;
+    int8_t temperature = 0;
+};
+
+void receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWeather& weather);

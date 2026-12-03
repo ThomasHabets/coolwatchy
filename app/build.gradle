@@ -1,12 +1,31 @@
 plugins { id 'com.android.application' version '8.7.3' }
 
+// The companion uses the same OpenWeather city and key as the firmware.
+def weatherSettings = file('../firmware/settings.h').text
+def weatherSetting = { name ->
+    def match = weatherSettings =~ /(?m)^\s*\.${name}\s*=\s*(".*?")/
+    if (!match.find()) throw new GradleException("Missing firmware weather setting: " + name)
+    return match.group(1)
+}
+
+def weatherKeyFile = file('../firmware/openweather.local.h')
+def weatherKey = '""'
+if (weatherKeyFile.exists()) {
+    def match = weatherKeyFile.text =~ /(?m)^\s*#define\s+OPENWEATHERMAP_APIKEY\s+("[A-Za-z0-9]*")\s*$/
+    if (!match.find()) throw new GradleException("Invalid OpenWeather key header")
+    weatherKey = match.group(1)
+}
+
 android {
+    buildFeatures { buildConfig true }
     namespace 'se.habets.watchy'
     compileSdk 35
     defaultConfig {
         applicationId 'se.habets.watchy'
         minSdk 26
         targetSdk 35
+        buildConfigField 'String', 'WEATHER_CITY', weatherSetting('cityID')
+        buildConfigField 'String', 'WEATHER_KEY', weatherKey
         versionCode 1
         versionName '1.0'
     }

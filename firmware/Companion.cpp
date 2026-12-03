@@ -10,12 +10,13 @@ namespace {
 constexpr char serviceId[] = "878c3100-6217-42cb-a03e-e1c491080020";
 constexpr char eventsId[] = "878c3101-6217-42cb-a03e-e1c491080020";
 constexpr char inboxId[] = "878c3102-6217-42cb-a03e-e1c491080020";
-enum Kind { subscribed, message, clockUpdate, disconnected };
+enum Kind { subscribed, message, clockUpdate, weatherUpdate, disconnected };
 struct Event {
     Kind kind;
     uint8_t id[4];
     char text[17];
     CompanionTime time;
+    CompanionWeather weather;
     uint32_t receivedAt;
 };
 QueueHandle_t events;
@@ -54,6 +55,23 @@ class Clock : public BLECharacteristicCallbacks {
     }
 };
 
+class Weather : public BLECharacteristicCallbacks {
+    void onWrite(BLECharacteristic* characteristic) override {
+        auto data = characteristic->getValue();
+        if (data.size() != 7) return;
+        uint32_t utc;
+        uint16_t condition;
+        memcpy(&utc, data.data(), sizeof(utc));
+        memcpy(&condition, data.data() + 4, sizeof(condition));
+        Event event{weatherUpdate};
+        event.weather.utc = ntohl(utc);
+        event.weather.condition = ntohs(condition);
+        event.weather.temperature = static_cast<int8_t>(data[6]);
+        if (!event.weather.utc || event.weather.condition < 200 || event.weather.condition > 804) return;
+        xQueueSend(events, &event, 0);
+    }
+};
+
 class Inbox : public BLECharacteristicCallbacks {
     void onWrite(BLECharacteristic* characteristic) override {
         auto data = characteristic->getValue();
@@ -69,13 +87,14 @@ class Inbox : public BLECharacteristicCallbacks {
 };
 }
 
-void receiveCompanionMessage(char (&text)[32], CompanionTime& time) {
+void receiveCompanionMessage(char (&text)[32], CompanionTime& time, CompanionWeather& weather) {
     events = xQueueCreate(5, sizeof(Event));
     if (!events) return;
     static Connection connection;
     static Subscription subscription;
     static Inbox inbox;
     static Clock clock;
+    static Weather weatherCallback;
     BLEDevice::init("Watchy Messages");
     auto server = BLEDevice::createServer();
     server->setCallbacks(&connection);
@@ -87,6 +106,8 @@ void receiveCompanionMessage(char (&text)[32], CompanionTime& time) {
     service->createCharacteristic(inboxId, BLECharacteristic::PROPERTY_WRITE)->setCallbacks(&inbox);
     service->createCharacteristic("878c3103-6217-42cb-a03e-e1c491080020",
                                   BLECharacteristic::PROPERTY_WRITE)->setCallbacks(&clock);
+    service->createCharacteristic("878c3104-6217-42cb-a03e-e1c491080020",
+                                  BLECharacteristic::PROPERTY_WRITE)->setCallbacks(&weatherCallback);
     service->start();
     BLEDevice::getAdvertising()->addServiceUUID(serviceId);
     BLEDevice::startAdvertising();
@@ -106,6 +127,7 @@ void receiveCompanionMessage(char (&text)[32], CompanionTime& time) {
             time = event.time;
             clockReceivedAt = event.receivedAt;
         }
+        if (event.kind == weatherUpdate && ready) weather = event.weather;
         if (event.kind == message && ready && !received) {
             if (!hasLastId || memcmp(lastId, event.id, 4)) {
                 strlcpy(text, event.text, sizeof(text));
