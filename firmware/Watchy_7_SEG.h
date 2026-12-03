@@ -29,7 +29,8 @@ private:
 private:
     void drawErrorMessage();
     void set_error(const char* msg);
-  void do_update();
+    void do_update();
+    const char* sync_time();
 
     // String error_message_;
 };

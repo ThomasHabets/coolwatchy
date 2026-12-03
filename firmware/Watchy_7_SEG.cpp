@@ -19,106 +19,83 @@ extern RTC_DATA_ATTR long gmtOffset;
 bool connect_wifi(int ms)
 {
     Serial.println("Connecting to wifi");
-    if (WL_CONNECT_FAILED == WiFi.begin()) {
-        Serial.println("wifi begin failed");
-        return false;
-    }
-    const int ret = WiFi.waitForConnectResult(ms);
-    if (WL_CONNECTED == ret) {
+    if (WiFi.begin() != WL_CONNECT_FAILED &&
+        WiFi.waitForConnectResult(ms) == WL_CONNECTED) {
         Serial.println("wifi connected");
         return true;
     }
-    Serial.println("wifi connection failed: " + String(ret));
+    Serial.println("wifi connection failed");
     WiFi.mode(WIFI_OFF);
     btStop();
     return false;
 }
 
+const char* Watchy7SEG::sync_time()
+{
+    WiFiUDP udp;
+    if (!udp.begin(12345)) {
+        return "UDP Begin";
+    }
+    if (!udp.beginPacket("cement.retrofitta.se", 12312)) {
+        return "beginpacket";
+    }
+    const char request[] = "hello world";
+    if (udp.write(reinterpret_cast<const uint8_t*>(request), sizeof(request) - 1) !=
+        sizeof(request) - 1) {
+        return "short write";
+    }
+    if (!udp.endPacket()) {
+        return "endpacket";
+    }
+
+    int packet_size = 0;
+    for (int attempt = 0; attempt < 100 && !packet_size; ++attempt) {
+        delay(10);
+        packet_size = udp.parsePacket();
+    }
+    if (!packet_size) {
+        return "UDP timeout";
+    }
+
+    // The reply begins with three signed 32-bit offsets in network byte order.
+    uint32_t offsets[3];
+    const int bytes_read = udp.read(reinterpret_cast<uint8_t*>(offsets), sizeof(offsets));
+    if (bytes_read != static_cast<int>(sizeof(offsets))) {
+        return "UDP packet too short";
+    }
+    udp.stop();
+
+    const auto new_main_offset = static_cast<int32_t>(ntohl(offsets[0]));
+    if (!syncNTP(new_main_offset)) {
+        return "NTP sync failed";
+    }
+
+    gmtOffset = main_utc_offset = new_main_offset;
+    sea_utc_offset = static_cast<int32_t>(ntohl(offsets[1]));
+    nyc_utc_offset = static_cast<int32_t>(ntohl(offsets[2]));
+    return nullptr;
+}
+
 void Watchy7SEG::do_update()
 {
-        set_error("Updating...");
-        vibMotor(150, 2);
+    set_error("Updating...");
+    vibMotor(150, 2);
+    if (!connect_wifi(5000)) {
+        set_error("wifi fail");
+        return;
+    }
 
-        // Connect to wifi. 5 second timeout.
-        if (!connect_wifi(5000)) {
-            set_error("wifi fail");
-            return;
-        }
+    const char* error = sync_time();
+    WiFi.mode(WIFI_OFF);
+    btStop();
+    if (error) {
+        set_error(error);
+        return;
+    }
 
-        // Send a packet.
-        WiFiUDP udp;
-        uint16_t local_port = 12345;
-        if (!udp.begin(local_port)) {
-            set_error("UDP Begin");
-            return;
-        }
-        if (!udp.beginPacket("cement.retrofitta.se", 12312)) {
-            set_error("beginpacket");
-            return;
-        }
-        String msg = "hello world";
-        if (msg.length() != udp.write((const uint8_t*)msg.c_str(), msg.length())) {
-            set_error("short write");
-            return;
-        }
-        if (!udp.endPacket()) {
-            set_error("endpacket");
-            return;
-        }
-        udp.flush();
-
-	// Receive reply.
-	int cb;
-	for (int c = 0; c < 100; c++) {
-	  delay(10);
-	  cb = udp.parsePacket();
-	  if (cb) {
-	    break;
-	  }
-	}
-	if (!cb) {
-	  Serial.println("Timeout getting UDP.");
-	} else {
-	  char buf[128];
-	  const int n = udp.read(buf, sizeof(buf));
-	  if (n >= 4) {
-	    Serial.print("Main UTC offset set: ");
-	    Serial.print(main_utc_offset, DEC);
-	    main_utc_offset = ntohl(*(uint32_t*)buf);
-	    Serial.print(" -> ");
-	    Serial.println(main_utc_offset, DEC);
-	  } else {
-	    Serial.println("UDP packet too short");
-	  }
-	  if (n >= 8) {
-	    Serial.print("SEA UTC offset set: ");
-	    Serial.print(sea_utc_offset, DEC);
-	    sea_utc_offset = ntohl(*((uint32_t*)buf + 1));
-	    Serial.print(" -> ");
-	    Serial.println(sea_utc_offset, DEC);
-	  }
-	  if (n >= 12) {
-	    Serial.print("NYC UTC offset set: ");
-	    Serial.print(nyc_utc_offset, DEC);
-	    nyc_utc_offset = ntohl(*((uint32_t*)buf + 2));
-	    Serial.print(" -> ");
-	    Serial.println(nyc_utc_offset, DEC);
-	  }
-	}
-	gmtOffset = main_utc_offset;
-	syncNTP();
-	    
-	// Shut down.
-        udp.stop();
-
-        // Get weather data. 3 second timeout.
-        Serial.println("Getting weather data.");
-        //getWeatherData();
-	drawWeather();
-	gmtOffset = main_utc_offset;
-        WiFi.mode(WIFI_OFF);
-        vibMotor(150, 2);
-        set_error("Update done");
+    RTC.read(currentTime);
+    vibMotor(150, 2);
+    set_error("Update done");
 }
 
 void Watchy7SEG::set_error(const char* msg)
