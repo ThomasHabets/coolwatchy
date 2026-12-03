@@ -10,6 +10,7 @@ the message on the phone. With the app open, press **Up** on the watch face.
 Select your watch when prompted on the first connection. The app shows the
 time it received the watch's hello packet. The oldest queued message appears
 on the watch. Press Up again for the next message, or Back to clear the text.
+The app also sets the watch clock using the phone’s time and time zone.
 Each Up press opens a session for at most 10 seconds. With an empty queue
 you can still send a message during that session.
 
@@ -53,3 +54,7 @@ The phone writes a four-byte big-endian ID followed by the message to
 a four-byte notification containing the same ID. The app then removes
 the queue head and disconnects. On a lost acknowledgment it retries the
 same ID on the next Up press.
+
+The clock characteristic `878c3103` accepts three big-endian 32-bit values
+in seconds: UTC Unix time, the phone’s signed UTC offset, and New York’s
+signed UTC offset.

@@ -10,6 +10,9 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
+import java.nio.ByteBuffer;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.text.DateFormat;
@@ -27,7 +30,8 @@ public class Messages extends Activity {
     private BluetoothLeScanner scanner;
     private ScanCallback scan;
     private BluetoothGatt link;
-    private BluetoothGattCharacteristic inbox;
+    private BluetoothGattCharacteristic inbox, clock;
+    private boolean clockStarted, clockSent;
     private boolean visible, hello;
     private boolean writePending;
     private TextView status, count, last;
@@ -161,7 +165,7 @@ public class Messages extends Activity {
     }
     private void close() {
         BluetoothGatt old = link;
-        link = null; subscribed = false; inbox = null; hello = false; writePending = false;
+        link = null; subscribed = false; inbox = null; clock = null; clockStarted = false; clockSent = false; hello = false; writePending = false;
         if (old != null) { old.disconnect(); old.close(); }
     }
     private void finishSession(String reason) {
@@ -184,6 +188,7 @@ public class Messages extends Activity {
                 if (code != 0 || service == null) { finishSession("Service unavailable"); return; }
                 BluetoothGattCharacteristic events = service.getCharacteristic(EVENTS);
                 inbox = service.getCharacteristic(INBOX);
+                clock = service.getCharacteristic(uuid("3103"));
                 BluetoothGattDescriptor ccc = events == null ? null : events.getDescriptor(CCC);
                 if (inbox == null || ccc == null || !g.setCharacteristicNotification(events,true)) {
                     finishSession("Subscription unavailable"); return;
@@ -201,7 +206,12 @@ public class Messages extends Activity {
             });
         }
         @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int code) {
-            handler.post(() -> { if (g == link && code != 0) finishSession("Write failed"); });
+            handler.post(() -> { if (g != link) return;
+                if (code != 0) finishSession("Write failed");
+                else if (c == clock) {
+                    clockSent = true;
+                    sendHead();
+                } });
         }
         @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c) {
             final byte[] data = c.getValue().clone();
@@ -211,6 +221,16 @@ public class Messages extends Activity {
     private boolean subscribed;
     private void sendHead() {
         if (!subscribed || !hello || writePending) return;
+        if (clock != null && !clockSent) {
+            if (clockStarted) return;
+            clockStarted = true;
+            Instant now = Instant.now();
+            clock.setValue(ByteBuffer.allocate(12).putInt((int)now.getEpochSecond())
+                .putInt(ZoneId.systemDefault().getRules().getOffset(now).getTotalSeconds())
+                .putInt(ZoneId.of("America/New_York").getRules().getOffset(now).getTotalSeconds()).array());
+            if (!link.writeCharacteristic(clock)) finishSession("Clock sync failed");
+            return;
+        }
         byte[] packet = queue().firstPacket();
         if (packet == null) return;
         writePending = true;

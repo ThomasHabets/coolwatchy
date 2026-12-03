@@ -4,16 +4,19 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <freertos/queue.h>
+#include <lwip/def.h>
 
 namespace {
 constexpr char serviceId[] = "878c3100-6217-42cb-a03e-e1c491080020";
 constexpr char eventsId[] = "878c3101-6217-42cb-a03e-e1c491080020";
 constexpr char inboxId[] = "878c3102-6217-42cb-a03e-e1c491080020";
-enum Kind { subscribed, message, disconnected };
+enum Kind { subscribed, message, clockUpdate, disconnected };
 struct Event {
     Kind kind;
     uint8_t id[4];
     char text[17];
+    CompanionTime time;
+    uint32_t receivedAt;
 };
 QueueHandle_t events;
 RTC_DATA_ATTR uint8_t lastId[4];
@@ -33,6 +36,24 @@ class Subscription : public BLEDescriptorCallbacks {
         }
     }
 };
+class Clock : public BLECharacteristicCallbacks {
+    void onWrite(BLECharacteristic* characteristic) override {
+        auto data = characteristic->getValue();
+        uint32_t fields[3];
+        if (data.size() != sizeof(fields)) return;
+        memcpy(fields, data.data(), sizeof(fields));
+        Event event{clockUpdate};
+        event.time.utc = ntohl(fields[0]);
+        event.time.localOffset = static_cast<int32_t>(ntohl(fields[1]));
+        event.time.nycOffset = static_cast<int32_t>(ntohl(fields[2]));
+        if (event.time.utc < 946771200 || event.time.utc >= 4102358400UL ||
+            event.time.localOffset < -50400 || event.time.localOffset > 50400 ||
+            event.time.nycOffset < -50400 || event.time.nycOffset > 50400) return;
+        event.receivedAt = millis();
+        xQueueSend(events, &event, 0);
+    }
+};
+
 class Inbox : public BLECharacteristicCallbacks {
     void onWrite(BLECharacteristic* characteristic) override {
         auto data = characteristic->getValue();
@@ -48,12 +69,13 @@ class Inbox : public BLECharacteristicCallbacks {
 };
 }
 
-bool receiveCompanionMessage(char (&text)[32]) {
+void receiveCompanionMessage(char (&text)[32], CompanionTime& time) {
     events = xQueueCreate(5, sizeof(Event));
-    if (!events) return false;
+    if (!events) return;
     static Connection connection;
     static Subscription subscription;
     static Inbox inbox;
+    static Clock clock;
     BLEDevice::init("Watchy Messages");
     auto server = BLEDevice::createServer();
     server->setCallbacks(&connection);
@@ -63,11 +85,14 @@ bool receiveCompanionMessage(char (&text)[32]) {
     descriptor->setCallbacks(&subscription);
     out->addDescriptor(descriptor);
     service->createCharacteristic(inboxId, BLECharacteristic::PROPERTY_WRITE)->setCallbacks(&inbox);
+    service->createCharacteristic("878c3103-6217-42cb-a03e-e1c491080020",
+                                  BLECharacteristic::PROPERTY_WRITE)->setCallbacks(&clock);
     service->start();
     BLEDevice::getAdvertising()->addServiceUUID(serviceId);
     BLEDevice::startAdvertising();
     bool ready = false, received = false;
     uint32_t start = millis();
+    uint32_t clockReceivedAt = start;
     while (millis() - start < 10000) {
         Event event;
         if (!xQueueReceive(events, &event, pdMS_TO_TICKS(100))) continue;
@@ -76,6 +101,10 @@ bool receiveCompanionMessage(char (&text)[32]) {
             ready = true;
             out->setValue("hello");
             out->notify();
+        }
+        if (event.kind == clockUpdate && ready) {
+            time = event.time;
+            clockReceivedAt = event.receivedAt;
         }
         if (event.kind == message && ready && !received) {
             if (!hasLastId || memcmp(lastId, event.id, 4)) {
@@ -90,5 +119,5 @@ bool receiveCompanionMessage(char (&text)[32]) {
     }
     BLEDevice::deinit(false);
     vQueueDelete(events);
-    return received;
+    if (time.utc) time.utc += (millis() - clockReceivedAt) / 1000;
 }

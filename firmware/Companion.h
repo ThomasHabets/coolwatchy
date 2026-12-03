@@ -1,4 +1,10 @@
 #pragma once
+#include <stdint.h>
 
-// Returns true when a message was accepted during this wake.
-bool receiveCompanionMessage(char (&text)[32]);
+struct CompanionTime {
+    uint32_t utc = 0;
+    int32_t localOffset = 0;
+    int32_t nycOffset = 0;
+};
+
+void receiveCompanionMessage(char (&text)[32], CompanionTime& time);
