@@ -4,12 +4,14 @@ PORT ?= /dev/ttyUSB0
 BUILD_DIR ?= $(CURDIR)/build
 ESP32_INDEX = https://espressif.github.io/arduino-esp32/package_esp32_index.json
 
+LINK_FLAGS = -Wl,--wrap=esp_ota_begin
+
 # The full firmware needs link-time optimization to fit the smaller OTA slots.
 ifneq (,$(findstring PartitionScheme=min_spiffs, $(BOARD)))
+LINK_FLAGS += -flto
 LTO_FLAGS = \
 	--build-property compiler.c.extra_flags=-flto \
 	--build-property compiler.cpp.extra_flags=-flto \
-	--build-property compiler.c.elf.extra_flags=-flto \
 	--build-property compiler.ar.cmd=xtensa-esp32-elf-gcc-ar
 endif
 
@@ -22,7 +24,8 @@ setup:
 	$(ARDUINO_CLI) lib install DS3232RTC@2.0.1
 
 compile:
-	$(ARDUINO_CLI) compile --fqbn "$(BOARD)" $(LTO_FLAGS) --output-dir "$(BUILD_DIR)" "$(CURDIR)"
+	$(ARDUINO_CLI) compile --fqbn "$(BOARD)" $(LTO_FLAGS) \
+		--build-property "compiler.c.elf.extra_flags=$(LINK_FLAGS)" --output-dir "$(BUILD_DIR)" "$(CURDIR)"
 
 upload: compile
 	$(ARDUINO_CLI) upload --port "$(PORT)" --fqbn "$(BOARD)" --input-dir "$(BUILD_DIR)" "$(CURDIR)"
