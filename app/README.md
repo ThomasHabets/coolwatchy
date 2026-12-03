@@ -47,6 +47,21 @@ For an application image sized for an existing Minimal SPIFFS OTA slot:
 make -C firmware BUILD_DIR="$PWD/firmware/build/ota"
 ```
 
+## Bluetooth firmware update from Linux
+
+With Minimal SPIFFS already installed on the watch, select **Update
+Firmware** and press **Menu** again to start **Watchy BLE OTA**. Run from the
+repository root with `WATCHY_ADDRESS` set to the watch's Bluetooth address:
+
+```sh
+firmware/tools/ble-ota.py "$WATCHY_ADDRESS" firmware/build/ota/firmware.ino.bin
+```
+
+The uploader uses BlueZ and the system Python bindings for D-Bus and GLib
+(`python3-dbus` and `python3-gi` on Debian). It reports the connection stage
+and acknowledged bytes. Check the watch for **Download completed!** and a
+reboot to confirm the update.
+
 ## BLE protocol
 
 The watch advertises service `878c3100-6217-42cb-a03e-e1c491080020`.
