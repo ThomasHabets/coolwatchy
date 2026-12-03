@@ -30,3 +30,23 @@ android {
         versionName '1.0'
     }
 }
+
+def firmwareProject = file('../firmware')
+def firmwareBuild = layout.buildDirectory.dir('watchy-firmware')
+def firmwareAssets = layout.buildDirectory.dir('generated/watchy-assets')
+
+def buildWatchyFirmware = tasks.register('buildWatchyFirmware', Exec) {
+    workingDir firmwareProject
+    commandLine 'make', 'compile', 'BOARD=esp32:esp32:watchy:Revision=v20,PartitionScheme=min_spiffs', "BUILD_DIR=${firmwareBuild.get().asFile.absolutePath}"
+    // Arduino caches compilation. Always call it so Git tag and dirty state
+    // are evaluated for this APK, even when the sketch sources did not change.
+}
+
+def bundleWatchyFirmware = tasks.register('bundleWatchyFirmware', Sync) {
+    dependsOn buildWatchyFirmware
+    from firmwareBuild.map { it.file('firmware.ino.bin') }
+    into firmwareAssets
+}
+
+android.sourceSets.main.assets.srcDir(firmwareAssets)
+tasks.named('preBuild').configure { dependsOn bundleWatchyFirmware }

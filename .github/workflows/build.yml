@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   firmware:
-    name: Watchy v2.0 firmware
+    name: Watchy firmware and Android companion
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -29,20 +29,8 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Install firmware toolchain
         run: make -C firmware setup
-      - name: Build firmware
-        run: make -C firmware compile
-
-  android:
-    name: Android companion app
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
+      - name: Build firmware and build and lint debug APK
         working-directory: app
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - name: Build and lint debug APK
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew --no-daemon assembleDebug lintDebug

@@ -51,6 +51,10 @@ public class Messages extends Activity {
         button(layout, "Send").setOnClickListener(v -> enqueue());
         count = label(layout);
         button(layout, "UTC offsets").setOnClickListener(v -> editOffsets());
+        button(layout, "Firmware update").setOnClickListener(v -> {
+            if (permitted()) startActivity(new Intent(this, FirmwareUpdate.class));
+            else requestPermissions(permissions(), 1);
+        });
         connect = button(layout, "Connect");
         connect.setOnClickListener(v -> {
             if (!permitted()) requestPermissions(permissions(), 1);

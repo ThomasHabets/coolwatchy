@@ -25,11 +25,13 @@ discovery. Reopen the app to resume discovery after a force stop.
 
 ## Build
 
-With JDK 17 and the Android SDK installed, run from the repository root:
+With JDK 17, the Android SDK, and the Arduino CLI on your PATH, run from the
+repository root. The first command installs the firmware toolchain once.
 
 ```sh
 export JAVA_HOME="$HOME/opt/watchy-android/jdk"
 export ANDROID_HOME="$HOME/Android/Sdk"
+make -C firmware setup
 (cd app && ./gradlew assembleDebug lintDebug)
 ```
 
@@ -46,6 +48,18 @@ For an application image sized for an existing Minimal SPIFFS OTA slot:
 ```sh
 make -C firmware BUILD_DIR="$PWD/firmware/build/ota"
 ```
+
+## Bluetooth firmware update from the companion app
+
+The APK includes the Watchy v2.0 Minimal SPIFFS image built from this checkout.
+On the watch, select **Update Firmware** and press **Menu** again. In the app,
+tap **Firmware update**, then **Find Watchy**, and confirm the installation.
+Keep the update screen open until the watch shows **Download completed!** and
+reboots. If the link drops, restart update mode and begin the transfer again.
+
+The watch must already have a Minimal SPIFFS partition table and working BLE
+OTA firmware. Use USB once to install that layout or update an older build
+whose Bluetooth updater drops the connection.
 
 ## Bluetooth firmware update from Linux
 
