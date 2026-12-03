@@ -1,5 +1,6 @@
 #include "Watchy_7_SEG.h"
 #include "Companion.h"
+#include "OffsetStore.h"
 
 #if __has_include("BuildVersion.generated.h")
 #include "BuildVersion.generated.h"
@@ -27,6 +28,26 @@ extern RTC_DATA_ATTR long gmtOffset;
 extern RTC_DATA_ATTR weatherData currentWeather;
 RTC_DATA_ATTR CompanionWeather phoneWeather;
 RTC_DATA_ATTR bool phoneClockSet = false;
+
+void Watchy7SEG::restoreOffsets()
+{
+    SavedOffsets offsets{};
+    if (loadOffsets(offsets)) {
+        main_utc_offset = offsets.main;
+        nyc_utc_offset = offsets.nycRelative;
+        phoneClockSet = offsets.fromPhone;
+    }
+}
+
+static void applyOffsets(int32_t main, int32_t nycRelative, bool fromPhone)
+{
+    gmtOffset = main_utc_offset = main;
+    nyc_utc_offset = nycRelative;
+    phoneClockSet = fromPhone;
+    if (!saveOffsets({main, nycRelative, fromPhone})) {
+        Serial.println("UTC offsets could not be saved");
+    }
+}
 
 // Watchy connectWiFi() doesn't support timeouts.
 bool connect_wifi(int ms)
@@ -83,9 +104,7 @@ const char* Watchy7SEG::sync_time()
         return "NTP sync failed";
     }
 
-    phoneClockSet = false;
-    gmtOffset = main_utc_offset = new_main_offset;
-    nyc_utc_offset = static_cast<int32_t>(ntohl(offsets[2]));
+    applyOffsets(new_main_offset, static_cast<int32_t>(ntohl(offsets[2])), false);
     return nullptr;
 }
 
@@ -384,9 +403,7 @@ void Watchy7SEG::handleButtonPress()
         if (phoneTime.utc) {
             breakTime(phoneTime.utc + phoneTime.localOffset, currentTime);
             RTC.set(currentTime);
-            main_utc_offset = phoneTime.localOffset;
-            nyc_utc_offset = phoneTime.nycOffset - phoneTime.localOffset;
-            phoneClockSet = true;
+            applyOffsets(phoneTime.localOffset, phoneTime.nycOffset - phoneTime.localOffset, true);
         }
         drawWatchFace(false);
         display.display(true);

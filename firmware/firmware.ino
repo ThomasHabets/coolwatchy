@@ -17,6 +17,9 @@ Watchy7SEG watchy(settings);
 
 void setup(){
   Serial.begin(115200);
+  if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED) {
+    watchy.restoreOffsets();
+  }
   watchy.init();
 }
 

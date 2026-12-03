@@ -14,6 +14,7 @@ class Watchy7SEG : public Watchy
     using Watchy::Watchy;
 
 public:
+    void restoreOffsets();
     void drawWatchFace();
     void drawTime();
     void drawDate();

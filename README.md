@@ -50,6 +50,11 @@ make -C firmware upload BOARD=esp32:esp32:watchy:Revision=v20,PartitionScheme=hu
 Huge App gives the firmware one 3 MiB slot. Wireless firmware updates require
 a second application slot.
 
+The watch saves received UTC offsets in SPIFFS and skips writes when the
+saved settings match. The offsets survive reboot and firmware updates that
+preserve the SPIFFS partition. Full-flash erase, filesystem formatting, or
+a partition scheme change can remove the saved offsets.
+
 [ide]: https://www.arduino.cc/en/software
 
 https://watchy.sqfmi.com/docs/getting-started/
