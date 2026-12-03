@@ -11,12 +11,9 @@ Modified version of the example 7SEG.
 1. ~/opt/python3-venv/bin/pip3 install esptool 
 1. Download [latest Arduino IDE AppImage][ide] 
 1. Set `File->Preferences->Additional Board Managers` to `https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json`
-1. Open Tools > Board > Boards Manager and install the latest version of esp32 platform
-  1. Actually, use 2.0.17
-1. Under Sketch > Include Library > Manage Libraries, search for Watchy and install the latest version
-  1. I used 1.4.10.
-1. Make sure all the dependencies are updated to the latest version i.e. GxEPD2 , WiFiManager, rtc_pcf8563,etc.
-1. Open the project `.ino`
+1. Open Tools > Board > Boards Manager and install ESP32 platform version 2.0.17
+1. Under Sketch > Include Library > Manage Libraries, install Watchy 1.4.10 and its dependencies, then select DS3232RTC 2.0.1.
+1. Open `firmware/firmware.ino`
 1. Select Tools > Board > ESP32 Arduino > Watchy
 1. Select Tools > Board Revision > Watchy v2.0
 1. Select Tools > Partition Scheme > Huge App
@@ -25,15 +22,16 @@ Modified version of the example 7SEG.
 
 ### Compile on command line
 
-(doesn't work at the moment)
+Install Arduino CLI and, on Linux, make sure `python3` can import `serial`
+(e.g. install `python3-serial` on Debian). Then run:
 
-Re-flashing
+```sh
+make -C firmware setup
+make -C firmware
+make -C firmware upload PORT=/dev/ttyUSB0
+```
 
-```
-~/opt/python3-venv/bin/esptool.py --chip esp32 --port /dev/ttyUSB0 --baud 921600 --before default_reset --after hard_reset write_flash -z --flash_mode dio --flash_freq 80m --flash_size 4MB 0x1000 /tmp\
-/arduino/sketches/C9C363F2A7FEE3DF83C48556F544E476/7_SEG_habets.ino.bootloader.bin 0x8000 /tmp/arduino/sketches/C9C363F2A7FEE3DF83C48556F544E476/7_SEG_habets.ino.partitions.bin 0xe000 /home/thompa/.ar\
-duino15/packages/esp32/hardware/esp32/2.0.17/tools/partitions/boot_app0.bin 0x10000 /tmp/arduino/sketches/C9C363F2A7FEE3DF83C48556F544E476/7_SEG_habets.ino.bin
-```
+The Makefile defaults to Watchy v2.0 and the Huge App partition scheme.
 
 [ide]: https://www.arduino.cc/en/software
 
