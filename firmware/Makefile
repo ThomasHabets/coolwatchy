@@ -27,7 +27,7 @@ setup:
 	$(ARDUINO_CLI) lib install WiFiManager@2.0.17
 	$(ARDUINO_CLI) lib install NTPClient@3.2.1
 	$(ARDUINO_CLI) lib install Arduino_JSON@0.2.2
-	$(ARDUINO_CLI) lib install Adafruit_GFX_Library
+	$(ARDUINO_CLI) lib install "Adafruit GFX Library"
 	$(ARDUINO_CLI) lib install GxEPD2
 	$(ARDUINO_CLI) lib install Rtc_Pcf8563
 
