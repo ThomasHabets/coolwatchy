@@ -20,12 +20,11 @@ all: compile
 setup:
 	$(ARDUINO_CLI) core update-index --additional-urls $(ESP32_INDEX)
 	$(ARDUINO_CLI) core install esp32:esp32@2.0.17 --additional-urls $(ESP32_INDEX)
-	$(ARDUINO_CLI) lib install Watchy@1.4.10
 	$(ARDUINO_CLI) lib install DS3232RTC@2.0.1
 
 compile:
 	python3 tools/build-version.py "$(BUILD_DIR)/firmware.version"
-	$(ARDUINO_CLI) compile --fqbn "$(BOARD)" $(LTO_FLAGS) \
+	$(ARDUINO_CLI) compile --libraries "$(CURDIR)/libraries" --fqbn "$(BOARD)" $(LTO_FLAGS) \
 		--build-property "compiler.c.elf.extra_flags=$(LINK_FLAGS)" --output-dir "$(BUILD_DIR)" "$(CURDIR)"
 
 upload: compile
