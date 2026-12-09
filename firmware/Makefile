@@ -21,9 +21,17 @@ setup:
 	$(ARDUINO_CLI) core update-index --additional-urls $(ESP32_INDEX)
 	$(ARDUINO_CLI) core install esp32:esp32@2.0.17 --additional-urls $(ESP32_INDEX)
 	$(ARDUINO_CLI) lib install DS3232RTC@2.0.1
+	# To use unpatched watchy firmware, uncomment this line and change the
+	# line under `compile`. And you can comment out the WiFiManager too.
+	# $(ARDUINO_CLI) lib install Watchy@1.4.10
+	$(ARDUINO_CLI) lib install WiFiManager@2.0.17
 
 compile:
 	python3 tools/build-version.py "$(BUILD_DIR)/firmware.version"
+	# To use stock Watchy firmware, use this build command instead, and see
+	# comment under `setup`:
+	# $(ARDUINO_CLI) compile --fqbn "$(BOARD)" $(LTO_FLAGS) \
+	#	--build-property "compiler.c.elf.extra_flags=$(LINK_FLAGS)" --output-dir "$(BUILD_DIR)" "$(CURDIR)"
 	$(ARDUINO_CLI) compile --libraries "$(CURDIR)/libraries" --fqbn "$(BOARD)" $(LTO_FLAGS) \
 		--build-property "compiler.c.elf.extra_flags=$(LINK_FLAGS)" --output-dir "$(BUILD_DIR)" "$(CURDIR)"
 
