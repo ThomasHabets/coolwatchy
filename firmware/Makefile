@@ -25,6 +25,7 @@ setup:
 	# line under `compile`. And you can comment out the WiFiManager too.
 	# $(ARDUINO_CLI) lib install Watchy@1.4.10
 	$(ARDUINO_CLI) lib install WiFiManager@2.0.17
+	$(ARDUINO_CLI) lib install NTPClient@3.2.1
 
 compile:
 	python3 tools/build-version.py "$(BUILD_DIR)/firmware.version"
